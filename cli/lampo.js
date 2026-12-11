@@ -7,7 +7,8 @@ const lampo = require('..');
 const HELP = `Lampo — fast videos from JSON, no browser
 
   lampo render  <spec.json> [-o video.mp4] [-q draft|standard|high] [-w workers]
-  lampo preview <spec.json> [-o preview.png]       keyframe contact sheet
+  lampo preview <spec.json> [-o preview.png]       keyframe contact sheet + layout check (cut, overlapping, tiny text)
+        [--safe-zone tiktok|reels|shorts|social|none] [--report]   draw the app UI bands · print text boxes as JSON
   lampo still   <spec.json> <seconds> [-o f.png]   one full-resolution frame
   lampo validate <spec.json>                       check a spec
   lampo captions <spec.json> [-o output.json] [--audio file] [--model model.bin]
@@ -47,8 +48,10 @@ function bar(p) {
     }
     case 'preview': {
       const { text, baseDir } = readSpec(a1);
-      const r = await lampo.preview(text, arg(['-o', '--out'], a1.replace(/\.json$/i, '') + '.preview.png'), { baseDir });
+      const r = await lampo.preview(text, arg(['-o', '--out'], a1.replace(/\.json$/i, '') + '.preview.png'), { baseDir, safeZone: arg(['--safe-zone', '-z']) });
       console.log(`✓ ${r.file}  (keyframes at ${r.times.join(', ')}s)`);
+      if (process.argv.includes('--report')) console.log(JSON.stringify(r.layout, null, 2));
+      else for (const i of r.layout.issues) console.log(`⚠ ${i}`);
       break;
     }
     case 'still': {

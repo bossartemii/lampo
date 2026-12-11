@@ -1,7 +1,7 @@
 # Lampo spec — reference for AI agents
 
 You describe a video as JSON. Lampo renders it to MP4 (no browser, Skia engine, parallel).
-Write the spec, call `preview` once to look at it, fix, then `render`.
+Write the spec, call `preview` once to look at it, fix, then `render`. `preview` also returns a layout check (texts shrunk by auto-fit, overlaps, text under the TikTok/Reels/Shorts buttons): fix every issue it lists.
 
 ## Top level
 ```json

@@ -232,6 +232,10 @@ function formatNumber(v, L, theme) {
   return (L.prefix ?? '') + txt + (L.suffix ?? '');
 }
 
+// layout probe: while set (by preview with a report), every drawn text records where it really landed
+let probe = null, probeScene = null;
+const setProbe = (p) => { probe = p; };
+
 function drawText(ctx, L, theme, spec, s, split, scaleOut, lt) {
   const lay = layoutText(ctx, L, theme, spec);
   // optional icon in front of the text ("icon": "gauge"), sized to the text
@@ -244,6 +248,17 @@ function drawText(ctx, L, theme, spec, s, split, scaleOut, lt) {
 
   ctx.save();
   applyTransform(ctx, s, box, scaleOut);
+  if (probe) {
+    // the text box (with its pill, if any) in frame coordinates, after every transform (camera, effects, groups)
+    const pad = L.bg ? ((typeof L.bg === 'object' ? L.bg.padding : null) ?? Math.round(lay.size * 0.35)) : 0;
+    const m = ctx.getTransform();
+    const pts = [[box.x - pad, box.y - pad * 0.8], [box.x + box.w + pad, box.y - pad * 0.8], [box.x - pad, box.y + box.h + pad * 0.8], [box.x + box.w + pad, box.y + box.h + pad * 0.8]]
+      .map(([x, y]) => [(m.a * x + m.c * y + m.e) / scaleOut, (m.b * x + m.d * y + m.f) / scaleOut]);
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const k = Math.hypot(m.a, m.b) / scaleOut;
+    probe.push({ text: String(L.text).replace(/\*\*/g, ''), size: L.size ?? 72, fitSize: lay.fitSize ?? null, onScreen: (lay.fitSize ?? lay.size ?? L.size ?? 72) * k,
+      x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), alpha: ctx.globalAlpha, pill: !!L.bg, scene: probeScene });
+  }
 
   if (L.bg) {
     const bg = typeof L.bg === 'string' ? { color: L.bg } : L.bg;
@@ -645,6 +660,7 @@ function drawBackground(ctx, bg, st, spec, env) {
 
 function drawScene(ctx, S, t, env) {
   const st = t - S.start;
+  probeScene = S; // global layers (drawn outside a scene) get null
   env.sceneDur = S.duration;
   const W0 = env.spec.width, H0 = env.spec.height;
   // the scene camera moves every layer by its depth (parallax); the background is kept covering the frame
@@ -836,6 +852,7 @@ async function createRenderer(spec) {
     // global layers on top of everything, absolute time
     ctx.setTransform(scaleOut, 0, 0, scaleOut, 0, 0);
     env.sceneDur = spec.duration;
+    probeScene = null;
     for (const L of spec.layers) drawLayer(ctx, L, t, layerWindow(L, spec.duration), env);
     return canvas;
   }
@@ -851,7 +868,10 @@ async function createRenderer(spec) {
     ax.setTransform(1, 0, 0, 1, 0, 0);
     for (let i = 0; i < mbSamples; i++) {
       const ti = Math.max(0, Math.min(spec.duration, t + ((i / (mbSamples - 1)) - 0.5) * mbShutter / spec.fps));
-      renderRaw(ti);
+      // the layout probe measures one sub-frame only (the middle one), not every blur sample
+      const keep = probe;
+      if (i !== Math.floor((mbSamples - 1) / 2)) probe = null;
+      try { renderRaw(ti); } finally { probe = keep; }
       // running average: sample i is mixed in with weight 1/(i+1)
       ax.globalAlpha = 1 / (i + 1);
       ax.drawImage(canvas, 0, 0);
@@ -905,4 +925,4 @@ async function createRenderer(spec) {
   };
 }
 
-module.exports = { createRenderer, layoutText, isVideoSrc };
+module.exports = { createRenderer, layoutText, isVideoSrc, setProbe };

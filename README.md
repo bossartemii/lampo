@@ -150,7 +150,8 @@ Requires **Node 18+**. ffmpeg comes bundled (`ffmpeg-static`) or uses your syste
 ```bash
 git clone https://github.com/bossartemii/lampo && cd lampo && npm install
 npx lampo init my-ad             # starter spec
-npx lampo preview my-ad.json     # keyframe sheet (PNG)
+npx lampo preview my-ad.json     # keyframe sheet (PNG) + layout check
+npx lampo preview my-ad.json -z tiktok --report   # TikTok UI bands on the sheet, JSON report
 npx lampo render my-ad.json      # → my-ad.mp4
 ```
 

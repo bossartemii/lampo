@@ -128,7 +128,8 @@ Serve un server HTTPS (`mcp/server.js --http`) con chiave master, segreto per i 
 ## Uso da CLI
 ```bash
 npx lampo init spot                  # spec di partenza
-npx lampo preview spot.json          # griglia di fotogrammi chiave (PNG)
+npx lampo preview spot.json          # griglia di fotogrammi chiave (PNG) + controllo layout
+npx lampo preview spot.json -z tiktok --report   # bande UI di TikTok sul foglio, report JSON
 npx lampo render spot.json -q draft  # bozza veloce
 npx lampo render spot.json -o spot.mp4
 npx lampo guide                      # riferimento completo del formato

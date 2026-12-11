@@ -3,6 +3,15 @@
 Lampo follows [semantic versioning](https://semver.org). Until 1.0, a minor version may change the JS API;
 the spec format stays backward compatible (a spec that rendered keeps rendering).
 
+## 0.7.0 · 2026-12-11
+
+- **Layout check in preview.** `preview` (JS, CLI, `lampo_preview`) measures every text it draws and reports:
+  texts that auto-fit shrank below 97%, texts outside the frame or too small to read, overlaps in the same scene,
+  and texts under the social UI. Only settled frames count (second half of a scene, outside transitions).
+- **Safe zones** for TikTok, Reels and Shorts (`safeZone`, CLI `-z`); 9:16 videos are checked against `social`,
+  the union of the three. An explicit zone draws the UI bands on the contact sheet. `--report` prints the JSON,
+  `boxes: true` returns every text box per frame. `lampo.SAFE_ZONES` exports the numbers.
+
 ## 0.6.0 · 2026-12-11
 
 - **Effects say when to use them.** Every enter effect, loop and transition has a "use when" line and intents

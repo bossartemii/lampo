@@ -111,8 +111,8 @@ const TOOLS = [
   },
   {
     name: 'lampo_preview',
-    description: 'Fast low-res contact sheet of keyframes (3 per scene) returned as an image, so you can look at the video before rendering. Takes ~1s.',
-    inputSchema: { type: 'object', properties: { spec: specProp, times: { type: 'array', items: { type: 'number' }, description: 'Optional exact seconds to show' } }, required: ['spec'] },
+    description: 'Fast low-res contact sheet of keyframes (3 per scene) returned as an image, so you can look at the video before rendering, plus a layout check in numbers: text the auto-fit shrank, text off the frame, overlapping text, text too small for a phone, and (vertical videos) text under the TikTok/Reels/Shorts UI. Fix every listed issue before rendering. Takes ~1s.',
+    inputSchema: { type: 'object', properties: { spec: specProp, times: { type: 'array', items: { type: 'number' }, description: 'Optional exact seconds to show' }, safeZone: { type: 'string', enum: ['tiktok', 'reels', 'shorts', 'social', 'none'], description: 'Draw the bands that app covers on the sheet (never in the video) and check text against them. Vertical videos are checked against "social" (all three) by default.' }, boxes: { type: 'boolean', description: 'Also return every text box per keyframe [x, y, w, h] in frame pixels' } }, required: ['spec'] },
     annotations: { readOnlyHint: true },
   },
   {
@@ -357,10 +357,12 @@ async function callTool(name, args = {}, auth = { master: true }) {
       case 'lampo_preview': {
         const file = path.join(os.tmpdir(), `lampo-preview-${process.pid}-${Date.now()}.png`);
         const input = httpMode && auth.anon ? watermark(specObject(args.spec)) : toSpec(args.spec);
-        const r = await preview(input, file, { baseDir, times: args.times });
+        const r = await preview(input, file, { baseDir, times: args.times, safeZone: args.safeZone });
         const data = fs.readFileSync(file).toString('base64');
         fs.rmSync(file, { force: true });
-        return { content: [{ type: 'image', data, mimeType: 'image/png' }, { type: 'text', text: `Keyframes at ${r.times.join(', ')}s. Total ${r.duration}s.` }] };
+        const { frames, ...check } = r.layout;
+        const report = JSON.stringify(args.boxes ? r.layout : check);
+        return { content: [{ type: 'image', data, mimeType: 'image/png' }, { type: 'text', text: `Keyframes at ${r.times.join(', ')}s. Total ${r.duration}s.\nLayout check: ${report}` }] };
       }
       case 'lampo_still': {
         const file = path.join(os.tmpdir(), `lampo-still-${process.pid}-${Date.now()}.png`);

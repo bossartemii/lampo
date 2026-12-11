@@ -5,7 +5,7 @@ const path = require('path');
 const { Worker } = require('worker_threads');
 const { createCanvas } = require('@napi-rs/canvas');
 const { normalize, parseLoose } = require('./spec');
-const { createRenderer } = require('./frame');
+const { createRenderer, setProbe } = require('./frame');
 const { run, ffmpegPath } = require('./ffmpeg');
 const sfx = require('./sfx');
 const video = require('./video');
@@ -125,6 +125,62 @@ async function render(input, out, opts = {}) {
  * Fast preview: one image with N keyframes in a grid.
  * Lets the agent "look" at the video before the final render.
  */
+// Where vertical-video apps cover the frame with their own UI (buttons, caption, progress, header), in pixels
+// of a 1080×1920 frame. Approximate: the apps change them; keep text out of these bands.
+const SAFE_ZONES = {
+  tiktok: { top: 160, bottom: 480, left: 60, right: 150 },
+  reels: { top: 220, bottom: 420, left: 60, right: 130 },
+  shorts: { top: 240, bottom: 440, left: 60, right: 150 },
+};
+SAFE_ZONES.social = Object.fromEntries(['top', 'bottom', 'left', 'right'].map((k) => [k, Math.max(...['tiktok', 'reels', 'shorts'].map((z) => SAFE_ZONES[z][k]))]));
+
+function zoneFor(spec, name) {
+  if (!name || name === 'none') return null;
+  const z = SAFE_ZONES[name];
+  if (!z) throw new Error(`safeZone "${name}" does not exist. Use: ${Object.keys(SAFE_ZONES).join(', ')}, none`);
+  const k = spec.height / 1920;
+  return { name, top: z.top * k, bottom: spec.height - z.bottom * k, left: z.left * k, right: spec.width - z.right * k };
+}
+
+// Numbers the agent can't read off a small preview: text the auto-fit shrank, text off the frame, overlapping
+// texts, text too small for a phone, text under the app UI. One entry per problem, with the time.
+function layoutReport(spec, samples, zone) {
+  const issues = [];
+  const seen = new Set();
+  const add = (key, msg) => { if (!seen.has(key)) { seen.add(key); issues.push(msg); } };
+  const minSize = spec.width * 0.026; // ~28 px on a 1080-wide frame
+  const name = (x) => `"${x.text.length > 28 ? x.text.slice(0, 27) + '…' : x.text}"`.replace(/\n/g, ' ');
+  const texts = [];
+  const tol = spec.width * 0.02; // a few pixels into a band is not worth a warning
+  for (const { t, items, settled } of samples) {
+    const vis = items.filter((x) => x.alpha > 0.5 && x.x1 > x.x0);
+    for (const x of vis) {
+      const at = `${t.toFixed(2)}s`;
+      // early in a scene things are still flying in from the edges: judge positions once the scene has settled
+      if (!settled) continue;
+      if (x.fitSize && x.fitSize < x.size * 0.97) add(`fit${x.text}`, `${at} ${name(x)}: auto-fit shrank it to ${Math.round((x.fitSize / x.size) * 100)}% (size ${x.size} → ${Math.round(x.fitSize)}). Shorten it, break the line, or lower "size".`);
+      const out = Math.max(0, -x.x0, x.x1 - spec.width, -x.y0, x.y1 - spec.height);
+      if (out > tol) add(`out${x.text}`, `${at} ${name(x)}: ${Math.round(out)} px outside the frame.`);
+      if (x.onScreen < minSize) add(`small${x.text}`, `${at} ${name(x)}: ${Math.round(x.onScreen)} px tall on a ${spec.width} px frame, too small to read on a phone (use ${Math.ceil(minSize)}+).`);
+      if (zone) {
+        const where = [x.y0 < zone.top - tol && 'top', x.y1 > zone.bottom + tol && 'bottom', x.x0 < zone.left - tol && 'left', x.x1 > zone.right + tol && x.y1 > spec.height * 0.5 + tol && 'right'].filter(Boolean);
+        if (where.length) add(`zone${x.text}`, `${at} ${name(x)}: under the ${zone.name} UI (${where.join(', ')} band). Keep text between y ${Math.round(zone.top)} and ${Math.round(zone.bottom)}, from x ${Math.round(zone.left)}, and left of x ${Math.round(zone.right)} in the lower half (the buttons).`);
+      }
+    }
+    if (settled) for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
+      const a = vis[i], b = vis[j];
+      if (a.scene !== b.scene) continue; // two scenes inside a transition
+      const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      if (w <= 0 || h <= 0) continue;
+      const share = (w * h) / Math.min((a.x1 - a.x0) * (a.y1 - a.y0), (b.x1 - b.x0) * (b.y1 - b.y0));
+      // a label on its own pill is a design, not a collision
+      if (share > 0.2 && !(a.pill && b.pill)) add(`ov${a.text}|${b.text}`, `${t.toFixed(2)}s ${name(a)} and ${name(b)} overlap (${Math.round(share * 100)}% of the smaller one).`);
+    }
+    texts.push({ t: +t.toFixed(2), texts: vis.map((x) => ({ text: x.text.slice(0, 40), box: [x.x0, x.y0, x.x1 - x.x0, x.y1 - x.y0].map(Math.round), ...(x.fitSize ? { fit: +(x.fitSize / x.size).toFixed(2) } : {}) })) });
+  }
+  return { ok: issues.length === 0, issues, ...(zone ? { safeZone: zone.name } : {}), frames: texts };
+}
+
 async function preview(input, out, opts = {}) {
   const spec = normalize({ ...(typeof input === 'string' ? parseLoose(input) : input), quality: 'draft' }, { baseDir: opts.baseDir });
   spec.outScale = opts.scale ?? 0.3;
@@ -146,19 +202,43 @@ async function preview(input, out, opts = {}) {
   sx.fillStyle = '#18181b';
   sx.fillRect(0, 0, sheet.width, sheet.height);
   sx.font = '600 16px "Inter"';
+  const zone = zoneFor(spec, opts.safeZone ?? (spec.height > spec.width ? 'social' : null));
+  const samples = [];
   for (const [i, t] of times.entries()) {
     if (r.hasVideo) await r.prepare(t);
-    r.renderAt(t);
+    const items = [];
+    setProbe(items);
+    try { r.renderAt(t); } finally { setProbe(null); }
+    // motion blur draws a frame several times: keep the last sample of each text (the frame's own time)
+    const last = new Map();
+    for (const it of items) last.set(`${it.text}|${it.size}|${spec.scenes.indexOf(it.scene)}`, it);
+    // settled: the frame is in the second half of its scene (explicit times always count)
+    // inside a transition both scenes are drawn (one of them partly hidden): don't judge those frames
+    const inTransition = spec.scenes.some((sc) => sc.transition && t >= sc.start && t <= sc.start + sc.transition.duration);
+    const S = [...spec.scenes].reverse().find((sc) => t >= sc.start) || spec.scenes[0];
+    samples.push({ t, items: [...last.values()], settled: !inTransition && (!!opts.times || t - S.start >= S.duration * 0.45) });
     const x = gap + (i % cols) * (r.width + gap);
     const y = gap + Math.floor(i / cols) * (r.height + gap + label);
     sx.drawImage(r.canvas, x, y + label);
+    if (zone && opts.safeZone && opts.safeZone !== 'none') {
+      // only on the preview, never in the video: the bands the app covers
+      const k = r.width / spec.width;
+      sx.save();
+      sx.fillStyle = 'rgba(255,40,80,0.28)';
+      sx.fillRect(x, y + label, r.width, zone.top * k);
+      sx.fillRect(x, y + label + zone.bottom * k, r.width, r.height - zone.bottom * k);
+      sx.fillRect(x, y + label + zone.top * k, zone.left * k, (zone.bottom - zone.top) * k);
+      // the right column of buttons sits in the lower half
+      sx.fillRect(x + zone.right * k, y + label + r.height * 0.5, r.width - zone.right * k, zone.bottom * k - r.height * 0.5);
+      sx.restore();
+    }
     sx.fillStyle = '#a1a1aa';
     sx.fillText(`${t.toFixed(2)}s`, x + 2, y + 18);
   }
   r.close();
   out = path.resolve(out || 'preview.png');
   fs.writeFileSync(out, await sheet.encode('png'));
-  return { file: out, times: times.map((t) => +t.toFixed(2)), duration: +spec.duration.toFixed(2) };
+  return { file: out, times: times.map((t) => +t.toFixed(2)), duration: +spec.duration.toFixed(2), layout: layoutReport(spec, samples, zone) };
 }
 
 /** A single full-resolution frame, as PNG. */
@@ -174,4 +254,4 @@ async function still(input, out, t, opts = {}) {
   return { file: out, time: t };
 }
 
-module.exports = { render, preview, still };
+module.exports = { render, preview, still, SAFE_ZONES };

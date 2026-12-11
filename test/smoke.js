@@ -156,6 +156,12 @@ const captions = require('../src/captions');
   assert(Math.abs(r.duration - s.duration) < 0.05);
   const p = await lampo.preview(spec, path.join(dir, 'p.png'), { baseDir: dir });
   assert(fs.statSync(p.file).size > 10000);
+  assert(p.layout && Array.isArray(p.layout.issues) && p.layout.frames.length, 'preview returns layout report');
+  const lay = await lampo.preview({ width: 1080, height: 1920, scenes: [{ duration: 2, layers: [
+    { type: 'text', text: 'BOTTOM', size: 120, y: '92%' },
+    { type: 'text', text: 'Title', size: 120, y: '45%' }] }] }, path.join(dir, 'z.png'), { safeZone: 'tiktok', times: [1.5] });
+  assert(lay.layout.issues.some((i) => /BOTTOM/.test(i) && /bottom band/.test(i)), 'safe zone catches text under the UI');
+  assert(!lay.layout.issues.some((i) => /Title/.test(i)), 'centered title is clean');
   console.log(`ok · ${scenes.length} scenes · ${fx.enter.length} effects · ${fx.loop.length} loops · ${r.duration}s rendered in ${r.renderSeconds}s`);
   console.log(dir);
 })().catch((e) => { console.error(e); process.exit(1); });

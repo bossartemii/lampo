@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bossartemii.github.io/lampo/schema/lampo.schema.json",
-  "title": "Lampo spec (engine 0.6.0)",
+  "title": "Lampo spec (engine 0.7.0)",
   "description": "A Lampo video: scenes of layers with named effects. Reference: https://github.com/bossartemii/lampo/blob/main/src/guide.md",
   "type": "object",
   "required": [

@@ -5,7 +5,7 @@ Never render the final file without looking at it. Lampo gives you three ways to
 | Tool (MCP) | CLI | Use |
 |---|---|---|
 | `lampo_validate` | `lampo validate spec.json` | errors in the spec, with what to fix |
-| `lampo_preview` | `lampo preview spec.json -o sheet.png` | contact sheet, 3 frames per scene (~1s). Pass `times` to choose the frames |
+| `lampo_preview` | `lampo preview spec.json -o sheet.png` | contact sheet, 3 frames per scene (~1s). Pass `times` to choose the frames. Also returns a **layout check** (below) |
 | `lampo_still` | `lampo still spec.json 2.4 -o f.png` | one full-resolution frame, to check details |
 
 ## Proof frames
@@ -17,6 +17,20 @@ Don't only look at the default sheet. Ask for the frames that prove the design w
 - **the final hold** (last 0.1s): brand + CTA clean?
 
 `lampo_preview` with `"times": [0.3, 1.2, 2.6, 4.1, 6.0, 9.8]`.
+
+## Layout check (automatic)
+
+`lampo_preview` measures every text it draws and returns `Layout check: {ok, issues, safeZone}`. Each issue is one
+line you can act on:
+- **auto-fit shrank** a text below 97% of its `size` (it was too long for the width): shorten it or lower `size`.
+- **outside the frame**, **too small to read** (under ~2.6% of the width).
+- **overlap** of two texts in the same scene.
+- **under the social UI**: on 9:16 the default zone is `social` (the union of TikTok, Reels and Shorts). Pick one
+  with `safeZone: "tiktok" | "reels" | "shorts"`, or `"none"` to skip. An explicit zone also draws the red bands on the sheet.
+
+Only settled frames count (second half of a scene, outside transitions), so entrances that start off-screen are fine.
+`boxes: true` adds every text's box per frame. CLI: `lampo preview spec.json -z tiktok` (bands) and `--report` (JSON).
+Fix every issue before rendering, or say why it is intended.
 
 ## Checklist (fix every "no" before rendering)
 

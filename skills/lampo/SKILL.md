@@ -121,7 +121,7 @@ Style: Mono Motion · 9:16 · 12s · sfx on · motion blur · grain 0.04
 
 1. `lampo_validate` → fix every error (messages say what to change).
 2. `lampo_preview` with proof `times` (opening, each signature move at its peak, each breathe phase, final hold).
-3. Read the sheet like a director, go through the checklist in `references/review.md`, fix, and preview again. Two or three rounds are normal; use `lampo_still` for details (text edges, small labels).
+3. Fix every line of the `Layout check` that comes with the preview (auto-fit shrink, overlap, text under the TikTok/Reels/Shorts UI). Then read the sheet like a director, go through the checklist in `references/review.md`, fix, and preview again. Two or three rounds are normal; use `lampo_still` for details (text edges, small labels).
 
 Don't skip this step. Defects that are obvious in the image (cut text, overlaps, empty frames, a morph that jumps) are invisible in the JSON.
 

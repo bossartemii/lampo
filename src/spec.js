@@ -27,9 +27,9 @@ const LAYER_TYPES = ['text', 'rect', 'circle', 'image', 'video', 'counter', 'lin
 
 // Keys the engine reads. Anything else is reported as a warning (never an error), with the closest key,
 // so a typo like "siz" or "colour" doesn't silently do nothing.
-const SPEC_KEYS = ['$schema', 'version', 'name', 'title', 'description', 'format', 'width', 'height', 'fps', 'quality', 'scale', 'crf', 'theme', 'fonts', 'audio', 'sfx', 'sounds', 'scenes', 'layers', 'vignette', 'look', 'motionBlur', 'captions', 'baseDir', 'duration', 'outScale', 'outWidth', 'outHeight', 'encode', 'totalFrames'];
-const SCENE_KEYS = ['name', 'id', 'note', 'duration', 'background', 'backgroundDepth', 'camera', 'transition', 'layers', 'sfx', 'vignette', 'start', 'end'];
-const LAYER_KEYS = ['name', 'id', 'note', 'type', 'x', 'y', 'w', 'h', 'r', 'anchor', 'start', 'end', 'in', 'out', 'loop', 'keyframes', 'depth', 'opacity', 'scale', 'rotate', 'skew', 'color', 'colors', 'fill', 'stroke', 'strokeWidth', 'radius', 'shadow', 'glow', 'bg', 'clip', 'sfx',
+const SPEC_KEYS = ['$schema', 'version', 'name', 'title', 'description', 'format', 'width', 'height', 'fps', 'quality', 'scale', 'crf', 'theme', 'fonts', 'audio', 'sfx', 'sounds', 'scenes', 'layers', 'vignette', 'look', 'motionBlur', 'captions', 'bpm', 'loudness', 'baseDir', 'duration', 'outScale', 'outWidth', 'outHeight', 'encode', 'totalFrames'];
+const SCENE_KEYS = ['name', 'id', 'note', 'duration', 'background', 'backgroundDepth', 'camera', 'transition', 'layers', 'sfx', 'vignette', 'start', 'end', 'heroes'];
+const LAYER_KEYS = ['name', 'id', 'note', 'type', 'x', 'y', 'w', 'h', 'r', 'anchor', 'start', 'end', 'in', 'out', 'loop', 'keyframes', 'depth', 'opacity', 'scale', 'rotate', 'skew', 'color', 'colors', 'fill', 'stroke', 'strokeWidth', 'radius', 'shadow', 'glow', 'bg', 'clip', 'sfx', 'blend', 'matte', 'hero',
   'text', 'size', 'weight', 'font', 'italic', 'align', 'lineHeight', 'letterSpacing', 'maxWidth', 'wrap', 'fit', 'accent', 'caret', 'caretColor', 'icon', 'iconColor', 'iconDraw', 'iconDrawDuration', 'iconScale', 'iconWeight', 'rgbColors',
   'from', 'to', 'decimals', 'prefix', 'suffix', 'locale', 'grouping', 'countDelay', 'countDuration',
   'src', 'rate', 'overlay', 'trim', 'volume', 'muted', 'clipLoop', 'kenburns',
@@ -75,6 +75,44 @@ class SpecError extends Error {
   }
 }
 
+// musical time: with "bpm" at the top level, any time can be written in beats ("2b") or bars of 4/4 ("1bar")
+const TIME_KEYS = new Set(['duration', 'start', 'end', 'delay', 'at', 't', 'stagger', 'countDelay', 'countDuration', 'iconDrawDuration', 'fadeIn', 'fadeOut', 'period']);
+const BEATS = /^\s*(-?\d+(?:\.\d+)?)\s*(b|beat|beats|bar|bars)\s*$/i;
+function beatsToSeconds(node, bpm, problems, where = '') {
+  if (Array.isArray(node)) { node.forEach((x, i) => beatsToSeconds(x, bpm, problems, `${where}[${i}]`)); return; }
+  if (!node || typeof node !== 'object') return;
+  for (const [k, v] of Object.entries(node)) {
+    const m = typeof v === 'string' && TIME_KEYS.has(k) ? BEATS.exec(v) : null;
+    if (m) {
+      if (!bpm) { problems.push(`${where ? where + '.' : ''}${k}: "${v}" is in beats, so the spec needs "bpm" (e.g. "bpm": 120)`); continue; }
+      node[k] = +((parseFloat(m[1]) * (/^bar/i.test(m[2]) ? 4 : 1) * 60) / bpm).toFixed(4);
+    } else if (v && typeof v === 'object') beatsToSeconds(v, bpm, problems, where ? `${where}.${k}` : k);
+  }
+}
+
+const BLENDS = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'colorDodge', 'colorBurn', 'hardLight', 'softLight', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity', 'add', 'plus'];
+
+// motion grammar: warnings a senior motion designer would give (never errors)
+function motionLint(spec, warnings) {
+  spec.scenes.forEach((S, i) => {
+    const where = `scenes[${i}]`;
+    const entering = S.layers.filter((L) => L.in);
+    const starts = new Map();
+    for (const L of entering) { const k = ((L.start ?? 0) + (L.in.delay ?? 0)).toFixed(2); starts.set(k, (starts.get(k) || 0) + 1); }
+    for (const [k, n] of starts) if (n >= 4) warnings.push(`motion: ${where}: ${n} layers enter at the same time (${k}s). Give them a hierarchy: hero first, then support, 0.1–0.2s apart ("delay").`);
+    for (const [j, L] of S.layers.entries()) for (const ph of ['in', 'out']) {
+      if (L.type === 'text' && L[ph] && L[ph].easing === 'linear' && L[ph].effect !== 'typewriter') warnings.push(`motion: ${where}.layers[${j}].${ph}: linear easing on text looks mechanical. Use "snappy", "apple" or "whip".`);
+    }
+    const alive = S.camera || S.layers.some((L) => (L.loop && L.loop.length) || (L.keyframes && L.keyframes.length) || L.type === 'video' || L.type === 'particles' || L.type === 'cursor' || L.type === 'spinner' || L.type === 'counter')
+      || (S.background && typeof S.background === 'object' && !Array.isArray(S.background) && (S.background.src || S.background.animate || ['video', 'glow'].includes(S.background.type)))
+      || (spec.look && spec.look.lightLeak);
+    if (!alive && S.duration >= 2.5) {
+      const settle = Math.max(0, ...S.layers.map((L) => (L.start ?? 0) + (L.in ? (L.in.delay ?? 0) + (L.in.duration ?? enter[L.in.effect]?.duration ?? 0.6) : 0)));
+      if (S.duration - settle > 1.2) warnings.push(`motion: ${where}: nothing moves for the last ${(S.duration - settle).toFixed(1)}s. Add a camera move ("camera": "pushIn"), a loop, or shorten the scene.`);
+    }
+  });
+}
+
 function fxOpts(v, kind) {
   if (v == null || v === false) return null;
   if (typeof v === 'string') return { effect: v };
@@ -108,6 +146,9 @@ function normalize(input, { baseDir = process.cwd() } = {}) {
   const problems = [];
   const warnings = [];
   unknownKeys(spec, SPEC_KEYS, '', warnings);
+  if (spec.bpm != null && !(typeof spec.bpm === 'number' && spec.bpm >= 20 && spec.bpm <= 300)) problems.push('bpm must be a number from 20 to 300 (beats per minute)');
+  if (spec.loudness != null && spec.loudness !== false && !(typeof spec.loudness === 'number' && spec.loudness >= -40 && spec.loudness <= -5)) problems.push('loudness must be a LUFS target from -40 to -5 (default -14), or false');
+  beatsToSeconds(spec, typeof spec.bpm === 'number' ? spec.bpm : null, problems);
 
   let [w, h] = FORMATS[spec.format || '9:16'] || [];
   if (!w) {
@@ -186,6 +227,16 @@ function normalize(input, { baseDir = process.cwd() } = {}) {
       if (!Array.isArray(pts) || !pts.length) problems.push(`${where}: a cursor needs "path": [{ "t": 0, "x": 200, "y": 400 }, { "t": 0.8, "x": 300, "y": 500, "tap": true }]`);
       else pts.forEach((pt, k) => { if (pt.x == null || pt.y == null) problems.push(`${where}.path[${k}]: needs "x" and "y"`); });
     }
+    if (L.blend != null && !BLENDS.includes(L.blend)) problems.push(`${where}.blend: "${L.blend}" does not exist. Blend modes: ${BLENDS.join(', ')}`);
+    if (L.matte != null) {
+      const m = L.matte;
+      if (!m || typeof m !== 'object' || Array.isArray(m) || !m.layer || typeof m.layer !== 'object') problems.push(`${where}.matte: needs a "layer" (the shape that reveals this layer): { "layer": { "type": "text", "text": "SALE", "size": 300 }, "mode": "alpha" }`);
+      else {
+        if (m.mode != null && !['alpha', 'invert', 'luma'].includes(m.mode)) problems.push(`${where}.matte.mode: "${m.mode}" does not exist. Use: alpha, invert, luma`);
+        checkLayer(m.layer, `${where}.matte.layer`);
+      }
+    }
+    if (L.hero != null && typeof L.hero !== 'string') problems.push(`${where}.hero: must be a name (string), the same in two consecutive scenes`);
     if (L.type === 'phone' && L.src) { L.src = resolve(L.src); checkFile(L.src, where); }
     if (Array.isArray(L.keyframes)) L.keyframes.forEach((k, j) => { if (k.t == null) problems.push(`${where}.keyframes[${j}]: needs "t" (seconds from the layer start)`); });
     if (L.type === 'group' || L.type === 'phone') {
@@ -197,6 +248,9 @@ function normalize(input, { baseDir = process.cwd() } = {}) {
       if (L[k] && !enter[L[k].effect]) problems.push(`${where}.${k}: effect "${L[k].effect}" does not exist. Effects: ${Object.keys(enter).join(', ')}`);
       if (L[k] && enter[L[k].effect]?.split && !['text', 'counter'].includes(L.type)) problems.push(`${where}.${k}: "${L[k].effect}" only works on text and counter layers`);
       if (L[k] && L[k].easing && typeof L[k].easing === 'string' && !easings[L[k].easing]) problems.push(`${where}.${k}: easing "${L[k].easing}" does not exist. Use: ${Object.keys(easings).join(', ')}`);
+      if (L[k] && L[k].by != null && !['char', 'word', 'line'].includes(L[k].by)) problems.push(`${where}.${k}.by: must be char, word or line`);
+      if (L[k] && L[k].order != null && !['forward', 'reverse', 'center', 'edges', 'random'].includes(L[k].order)) problems.push(`${where}.${k}.order: must be forward, reverse, center, edges or random`);
+      if (L[k] && L[k].from != null && (typeof L[k].from !== 'object' || Array.isArray(L[k].from))) problems.push(`${where}.${k}.from: must be an object like { "y": 60, "opacity": 0, "blur": 8, "rotate": -8, "scale": 0.6, "tracking": 20 }`);
     }
     // on a video, "loop": true/false means "repeat the clip", not a loop animation
     if (L.type === 'video' && typeof L.loop === 'boolean') { L.clipLoop = L.loop; delete L.loop; }
@@ -231,6 +285,24 @@ function normalize(input, { baseDir = process.cwd() } = {}) {
       problems.push(`${where}.transition: duration must be a finite number >= 0`);
       tr = null;
     }
+    // hero layers: the same "hero" name in this scene and the previous one glides across the cut
+    const prev = spec.scenes[i - 1];
+    const heroes = [];
+    if (prev && Array.isArray(S.layers) && Array.isArray(prev.layers)) {
+      S.layers.forEach((LB, ib) => {
+        if (!LB || typeof LB.hero !== 'string') return;
+        const ia = prev.layers.findIndex((LA) => LA && LA.hero === LB.hero);
+        if (ia < 0) return;
+        const LA = prev.layers[ia];
+        if ((LB.start ?? 0) > 0) { warnings.push(`${where}.layers[${ib}]: hero "${LB.hero}" starts at ${LB.start}s, so it cannot continue from the previous scene. Remove its "start".`); return; }
+        if (LA.end != null || LA.duration != null) { warnings.push(`scenes[${i - 1}]: hero "${LB.hero}" has an end, so it cannot continue into the next scene. Remove its "end"/"duration".`); return; }
+        heroes.push([ia, ib]);
+      });
+    }
+    if (heroes.length && (!tr || tr.type === 'none')) {
+      tr = { type: 'fade', duration: 0.6 };
+      warnings.push(`${where}: hero "${S.layers[heroes[0][1]].hero}" glides during a transition, so "transition": { "type": "fade", "duration": 0.6 } was added. Set one yourself to choose.`);
+    }
     if (i === 0 || !tr || tr.type === 'none') tr = null;
     else tr.duration = Math.min(tr.duration ?? 0.6, S.duration * 0.5, spec.scenes[i - 1].duration * 0.5);
     S.transition = tr;
@@ -241,6 +313,9 @@ function normalize(input, { baseDir = process.cwd() } = {}) {
     if (S.background && typeof S.background === 'object' && !Array.isArray(S.background) && S.background.src) { S.background = { ...S.background, src: resolve(S.background.src) }; checkFile(S.background.src, `${where}.background`); }
     S.layers = S.layers || [];
     S.layers.forEach((L, j) => checkLayer(L, `${where}.layers[${j}]`));
+    // the hero arrives from the previous scene: no exit there, no entrance here
+    if (tr && heroes.length) { S.heroes = heroes; for (const [ia, ib] of heroes) { prev.layers[ia].out = null; S.layers[ib].in = null; } }
+    else delete S.heroes;
   });
   spec.duration = cursor;
   if (spec.duration > 600) problems.push('maximum duration is 600 seconds');
@@ -250,6 +325,7 @@ function normalize(input, { baseDir = process.cwd() } = {}) {
   spec.layers.forEach((L, j) => checkLayer(L, `layers[${j}]`));
 
   if (problems.length) throw new SpecError(withSuggestions(problems));
+  motionLint(spec, warnings);
   Object.defineProperty(spec, 'warnings', { value: warnings, enumerable: false });
   const q = QUALITY[spec.quality];
   spec.outScale = spec.scale ?? q.scale;

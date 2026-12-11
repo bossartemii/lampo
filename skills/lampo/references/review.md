@@ -32,6 +32,8 @@ Only settled frames count (second half of a scene, outside transitions), so entr
 `boxes: true` adds every text's box per frame. CLI: `lampo preview spec.json -z tiktok` (bands) and `--report` (JSON).
 Fix every issue before rendering, or say why it is intended.
 
+`lampo_validate` also gives `motion:` warnings: many layers entering at the same instant (no hierarchy), linear easing on text, a scene where nothing moves for over a second (add a camera move or a loop, or cut it shorter). Treat them like a senior motion designer's notes.
+
 ## Checklist (fix every "no" before rendering)
 
 **Readability**

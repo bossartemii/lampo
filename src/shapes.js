@@ -358,4 +358,4 @@ function drawStatusBar(ctx, L, s, theme) {
   ctx.restore();
 }
 
-module.exports = { PRESETS, ICONS, drawSpinner, parsePath, fittedPath, tracePath, keyframeValues, cursorState, drawCursor, phoneGeometry, drawPhoneBody, drawStatusBar, roundRectPath, PHONE };
+module.exports = { mixColor, PRESETS, ICONS, drawSpinner, parsePath, fittedPath, tracePath, keyframeValues, cursorState, drawCursor, phoneGeometry, drawPhoneBody, drawStatusBar, roundRectPath, PHONE };

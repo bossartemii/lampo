@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lampo effects — every effect, loop and transition</title>
-<meta name="description" content="78 Lampo effects rendered by the engine itself, with when to use each one.">
+<meta name="description" content="79 Lampo effects rendered by the engine itself, with when to use each one.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -46,7 +46,7 @@
     <nav aria-label="Main"><a href="../">Home</a><a href="../playground/">Playground</a><a href="https://github.com/bossartemii/lampo/blob/main/src/guide.md">Docs</a><a href="https://github.com/bossartemii/lampo">GitHub</a></nav>
   </header>
   <h1>Effects</h1>
-  <p class="lede">44 enter effects (every one also works as <code>"out"</code>), 15 loops and 19 transitions, each rendered by Lampo itself. Pick by intent: agents can do the same with <code>lampo effects --intent hook</code>.</p>
+  <p class="lede">45 enter effects (every one also works as <code>"out"</code>), 15 loops and 19 transitions, each rendered by Lampo itself. Pick by intent: agents can do the same with <code>lampo effects --intent hook</code>.</p>
   <div class="tools">
     <div class="row" role="group" aria-label="Kind"><button type="button" data-kind="all" aria-pressed="true">all</button><button type="button" data-kind="enter" aria-pressed="false">enter</button><button type="button" data-kind="loop" aria-pressed="false">loop</button><button type="button" data-kind="transition" aria-pressed="false">transition</button></div>
     <div class="row" role="group" aria-label="Intent"><button type="button" data-intent="all" aria-pressed="true">all</button><button type="button" data-intent="hook" aria-pressed="false">hook</button><button type="button" data-intent="reveal" aria-pressed="false">reveal</button><button type="button" data-intent="emphasis" aria-pressed="false">emphasis</button><button type="button" data-intent="support" aria-pressed="false">support</button><button type="button" data-intent="tech" aria-pressed="false">tech</button><button type="button" data-intent="calm" aria-pressed="false">calm</button><button type="button" data-intent="exit" aria-pressed="false">exit</button><button type="button" data-intent="ambient" aria-pressed="false">ambient</button><button type="button" data-intent="cut-soft" aria-pressed="false">cut-soft</button><button type="button" data-intent="cut-hard" aria-pressed="false">cut-hard</button></div>
@@ -352,6 +352,13 @@
       <h3>cascade <span class="tag">text</span></h3>
       <p>a cinematic title falling into place letter by letter</p>
       <code>&quot;in&quot;: &quot;cascade&quot;</code>
+      <div class="intents"><span>reveal</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="reveal" data-name="animate">
+      <video src="clips/enter-animate.mp4" poster="clips/enter-animate.jpg" muted loop playsinline preload="none" aria-label="animate enter preview"></video>
+      <h3>animate <span class="tag">text</span></h3>
+      <p>a custom text build: pick the unit (by), the start state (from) and the order; for a signature title</p>
+      <code>&quot;in&quot;: &quot;animate&quot;</code>
       <div class="intents"><span>reveal</span></div>
     </article>
     <article class="card" data-kind="enter" data-intents="tech" data-name="typewriter">

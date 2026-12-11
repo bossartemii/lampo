@@ -21,7 +21,10 @@ const { version } = require('../package.json');
 const OUT = path.join(__dirname, '../docs/schema/lampo.schema.json');
 const URL = 'https://bossartemii.github.io/lampo/schema/lampo.schema.json';
 
-const num = (description, extra) => ({ type: 'number', description, ...extra });
+// times in seconds also accept beats/bars ("2b", "1bar") when the spec has "bpm"
+const num = (description, extra) => (/^seconds/.test(description)
+  ? { anyOf: [{ type: 'number', ...extra }, { type: 'string', pattern: '^-?[0-9.]+ *(b|beat|beats|bar|bars)$' }], description: `${description} (or beats "2b" / bars "1bar" with "bpm")` }
+  : { type: 'number', description, ...extra });
 const pos = { anyOf: [{ type: 'number' }, { type: 'string', pattern: '^-?[0-9.]+%$' }], description: 'pixels, or a percentage of the frame/parent ("50%")' };
 const color = { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 2 }], description: 'CSS color, or an array of colors for a gradient' };
 const named = (names, kind) => ({ type: 'string', enum: names, ...(kind ? { markdownEnumDescriptions: names.map((n) => hint(kind, n)?.use || '') } : {}) });
@@ -34,7 +37,10 @@ const def = {
   easing: { anyOf: [named(Object.keys(easings)), { type: 'array', items: { type: 'number' }, minItems: 4, maxItems: 4, description: 'cubic-bezier [x1, y1, x2, y2]' }] },
   effect: {
     description: 'An effect name, or an object with options. Any enter effect also works as "out".',
-    anyOf: [{ $ref: '#/$defs/enterName' }, { type: 'object', properties: { effect: { $ref: '#/$defs/enterName' }, delay: num('seconds after the layer start'), duration: num('seconds'), easing: { $ref: '#/$defs/easing' }, stagger: num('seconds between units (text effects)') }, required: ['effect'] }, { const: false }, { type: 'null' }],
+    anyOf: [{ $ref: '#/$defs/enterName' }, { type: 'object', properties: { effect: { $ref: '#/$defs/enterName' }, delay: num('seconds after the layer start'), duration: num('seconds'), easing: { $ref: '#/$defs/easing' }, stagger: num('seconds between units (text effects)'),
+      by: { type: 'string', enum: ['char', 'word', 'line'], description: 'text unit to animate (text effects)' },
+      order: { type: 'string', enum: ['forward', 'reverse', 'center', 'edges', 'random'], description: 'which unit starts first (text effects)' },
+      from: { type: 'object', description: '"animate": the start state of each unit', properties: { x: num('pixels'), y: num('pixels'), scale: num(''), rotate: num('degrees'), skew: num('degrees'), blur: num('pixels'), opacity: num('0..1'), tracking: num('extra pixels between units') } } }, required: ['effect'] }, { const: false }, { type: 'null' }],
   },
   loopFx: {
     anyOf: [{ $ref: '#/$defs/loopName' }, { type: 'object', properties: { effect: { $ref: '#/$defs/loopName' }, amount: num('strength'), period: num('seconds per cycle'), delay: num('seconds before it starts') }, required: ['effect'] }],
@@ -64,7 +70,10 @@ const def = {
       name: { type: 'string', description: 'icon name, or a label for the layer' },
       preset: { type: 'string', enum: PARTICLE_PRESETS },
       layers: { type: 'array', items: { $ref: '#/$defs/layer' } },
-      ...Object.fromEntries(LAYER_KEYS.filter((k) => !['type', 'text', 'x', 'y', 'w', 'h', 'r', 'anchor', 'start', 'end', 'in', 'out', 'loop', 'keyframes', 'depth', 'opacity', 'scale', 'rotate', 'color', 'size', 'weight', 'align', 'sfx', 'shape', 'icon', 'name', 'preset', 'layers'].includes(k)).map((k) => [k, {}])),
+      blend: { type: 'string', enum: ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'colorDodge', 'colorBurn', 'hardLight', 'softLight', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity', 'add', 'plus'], description: 'blend mode with what is below' },
+      matte: { type: 'object', required: ['layer'], description: 'track matte: this layer shows only inside (alpha), outside (invert) or by the brightness (luma) of another layer', properties: { layer: { $ref: '#/$defs/layer' }, mode: { type: 'string', enum: ['alpha', 'invert', 'luma'] } } },
+      hero: { type: 'string', description: 'shared element: the same name in two consecutive scenes glides from one to the other during the transition' },
+      ...Object.fromEntries(LAYER_KEYS.filter((k) => !['blend', 'matte', 'hero', 'type', 'text', 'x', 'y', 'w', 'h', 'r', 'anchor', 'start', 'end', 'in', 'out', 'loop', 'keyframes', 'depth', 'opacity', 'scale', 'rotate', 'color', 'size', 'weight', 'align', 'sfx', 'shape', 'icon', 'name', 'preset', 'layers'].includes(k)).map((k) => [k, {}])),
     },
   },
   scene: {
@@ -77,7 +86,7 @@ const def = {
       transition: { anyOf: [{ $ref: '#/$defs/transitionName' }, { type: 'object', properties: { type: { $ref: '#/$defs/transitionName' }, duration: num('seconds'), color: { type: 'string' } }, required: ['type'] }] },
       layers: { type: 'array', items: { $ref: '#/$defs/layer' } },
       sfx: { $ref: '#/$defs/sfx' },
-      ...Object.fromEntries(SCENE_KEYS.filter((k) => !['duration', 'background', 'backgroundDepth', 'camera', 'transition', 'layers', 'sfx', 'start', 'end'].includes(k)).map((k) => [k, {}])),
+      ...Object.fromEntries(SCENE_KEYS.filter((k) => !['heroes', 'duration', 'background', 'backgroundDepth', 'camera', 'transition', 'layers', 'sfx', 'start', 'end'].includes(k)).map((k) => [k, {}])),
     },
   },
 };
@@ -102,7 +111,9 @@ const schema = {
     look: { type: 'object', additionalProperties: false, properties: { grain: num('0..0.2'), lightLeak: { anyOf: [{ type: 'boolean' }, { type: 'object', properties: { colors: { type: 'array', items: { type: 'string' } }, intensity: num(''), speed: num('') } }] }, letterbox: { anyOf: [{ type: 'boolean' }, { type: 'number' }] }, letterboxColor: { type: 'string' } } },
     scenes: { type: 'array', minItems: 1, items: { $ref: '#/$defs/scene' } },
     layers: { type: 'array', description: 'global layers over the whole video (absolute times)', items: { $ref: '#/$defs/layer' } },
-    ...Object.fromEntries(SPEC_KEYS.filter((k) => !['$schema', 'format', 'width', 'height', 'fps', 'quality', 'theme', 'sfx', 'sounds', 'motionBlur', 'look', 'scenes', 'layers', 'baseDir', 'duration', 'outScale', 'outWidth', 'outHeight', 'encode', 'totalFrames'].includes(k)).map((k) => [k, {}])),
+    bpm: num('beats per minute: times can then be written as "2b" (beats) or "1bar" (4 beats)', { minimum: 20, maximum: 300 }),
+    loudness: { anyOf: [{ type: 'number', minimum: -40, maximum: -5 }, { const: false }], default: -14, description: 'LUFS target of the final mix, or false' },
+    ...Object.fromEntries(SPEC_KEYS.filter((k) => !['bpm', 'loudness', '$schema', 'format', 'width', 'height', 'fps', 'quality', 'theme', 'sfx', 'sounds', 'motionBlur', 'look', 'scenes', 'layers', 'baseDir', 'duration', 'outScale', 'outWidth', 'outHeight', 'encode', 'totalFrames'].includes(k)).map((k) => [k, {}])),
   },
   $defs: def,
 };

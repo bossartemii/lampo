@@ -39,6 +39,11 @@ const easings = {
   inOut: (t) => { t = clamp01(t); return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2; },
   // the "Apple" curve: starts decisively, lands softly
   apple: bezier(0.22, 1, 0.36, 1),
+  // agency speed graphs: high contrast between the fast and the slow part
+  snappy: bezier(0.16, 1, 0.3, 1),      // shoots out, long soft landing (titles, cards)
+  whip: bezier(0.76, 0, 0.24, 1),       // slow start, violent middle, slow end (moves across the frame)
+  heavy: bezier(0.7, 0, 0.84, 0),       // accelerates into an impact (slams, drops)
+  anticipate: bezier(0.36, -0.35, 0.3, 1), // pulls back a little, then goes
   expoOut: (t) => { t = clamp01(t); return t === 1 ? 1 : 1 - 2 ** (-10 * t); },
   backOut: (t) => { t = clamp01(t); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2; },
   elasticOut: (t) => {

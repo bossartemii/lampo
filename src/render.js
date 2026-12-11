@@ -94,13 +94,24 @@ async function render(input, out, opts = {}) {
         chains.push(`[${idx}:a]aresample=44100,adelay=${ms}|${ms},volume=${c.o.volume ?? 1}[clip${k}]`);
         labels.push(`[clip${k}]`);
       });
+      // ducking: music drops under the clips' own audio (voice, dialogue), like a sidechain compressor
+      if (spec.audio && heard.length && spec.audio.duck !== false) {
+        const clips = labels.splice(1);
+        const amt = typeof spec.audio.duck === 'number' ? spec.audio.duck : 8;
+        chains.push(`${clips.join('')}${clips.length > 1 ? `amix=inputs=${clips.length}:normalize=0,` : ''}asplit=2[voicekey][voice]`);
+        chains.push(`[music][voicekey]sidechaincompress=threshold=0.02:ratio=${Math.max(1, amt).toFixed(1)}:attack=20:release=400[ducked]`);
+        labels.splice(0, 1, '[ducked]', '[voice]');
+      }
       if (withSfx) {
         const wav = path.join(tmp, 'sfx.wav');
         fs.writeFileSync(wav, sfx.renderTrack(spec, sfx.buildEvents(spec)));
         inputs.push('-i', wav);
         labels.push(`[${inputs.filter((x) => x === '-i').length - 1}:a]`);
       }
-      const filter = chains.concat(labels.length > 1 ? [`${labels.join('')}amix=inputs=${labels.length}:normalize=0:duration=longest[aout]`] : [`${labels[0]}anull[aout]`]).join(';');
+      // loudness: -14 LUFS by default, what TikTok, Reels, YouTube and Spotify normalize to ("loudness": false keeps the raw mix)
+      const lufs = spec.loudness === false ? null : typeof spec.loudness === 'number' ? spec.loudness : -14;
+      const tail = lufs == null ? 'anull' : `loudnorm=I=${lufs}:TP=-1.5:LRA=11,aresample=44100`;
+      const filter = chains.concat(labels.length > 1 ? [`${labels.join('')}amix=inputs=${labels.length}:normalize=0:duration=longest,${tail}[aout]`] : [`${labels[0]}${tail}[aout]`]).join(';');
       await run([...inputs, '-filter_complex', filter, '-map', '0:v', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', String(spec.duration), '-movflags', '+faststart', out]);
     }
   } finally {

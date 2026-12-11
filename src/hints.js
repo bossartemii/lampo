@@ -61,6 +61,7 @@ const enter = {
   wordsFlip:   ['a playful headline with rhythm', 'emphasis'],
   lettersBlur: ['premium short titles, letter by letter from blur', 'calm reveal'],
   cascade:     ['a cinematic title falling into place letter by letter', 'reveal'],
+  animate:     ['a custom text build: pick the unit (by), the start state (from) and the order; for a signature title', 'reveal'],
   typewriter:  ['prompts, search bars, code, chat', 'tech'],
 };
 

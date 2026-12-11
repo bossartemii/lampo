@@ -204,6 +204,7 @@ Free renders carry the Lampo watermark; the clean video is a one-time **Stripe**
 ## What's inside
 
 - **Cinematic layer**: scene camera (push-in, pull-out, pans, tilts, orbit, dutch, handheld, crash zoom, shake) with parallax `depth`, real motion blur, 10 particle presets, film look (grain, light leaks, letterbox), spring easing, shine
+- **Compositing & rhythm**: hero layers that glide across a cut (match cut), blend modes, track mattes (video inside text), a composable text animator (`by`, `from`, `order`), agency easings (snappy, whip, heavy), times in beats with `bpm`, music ducking and −14 LUFS mix, motion lint in validate
 - **Motion-design skill** (like a director in the agent): 8 video routes, 9 named visual styles, 16 time-coded blueprints with ready JSON (kinetic slam, morph lockup, ticker takeover, camera pan, app demo…), motion rules and a visual review loop — `skills/lampo/`, also via `lampo_guide` topics
 - **Formats** 9:16, 1:1, 4:5, 16:9 or custom · 1–120 fps · draft / standard / high
 - **Layers** text (with `**highlights**`, gradients, stroke, pill buttons, auto-fit), counter (locale-aware), rect, circle, line, image, **video clips** (trim, slow motion, loop, rounded corners, optional clip audio)

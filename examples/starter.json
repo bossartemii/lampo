@@ -16,7 +16,7 @@
       "background": "#0b0b0f",
       "layers": [
         { "text": "Call\nto action", "size": 130, "weight": 800, "in": "rise" },
-        { "text": "Learn more →", "size": 56, "y": "62%", "color": "#000", "bg": { "color": "#ffffff", "radius": 50 }, "in": { "effect": "popIn", "delay": 0.8 } }
+        { "text": "Learn more →", "size": 56, "y": "62%", "color": "#000", "bg": { "color": "#ffffff", "radius": 50 }, "in": { "effect": "popIn", "delay": 0.8 }, "loop": { "effect": "pulse", "amount": 0.03 } }
       ]
     }
   ]

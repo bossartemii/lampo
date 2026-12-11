@@ -156,6 +156,19 @@ const captions = require('../src/captions');
   assert(Math.abs(r.duration - s.duration) < 0.05);
   const p = await lampo.preview(spec, path.join(dir, 'p.png'), { baseDir: dir });
   assert(fs.statSync(p.file).size > 10000);
+  // v0.8: beats, hero match cut, matte, blend, text animator, motion lint
+  const v8 = lampo.validate({ bpm: 120, scenes: [
+    { duration: '4b', layers: [{ type: 'rect', w: 100, h: 100, hero: 'card', out: 'fade' }, { text: 'Hi', in: { effect: 'animate', by: 'char', order: 'center', from: { y: 40, tracking: 20 } }, blend: 'screen' }] },
+    { duration: '1bar', layers: [{ type: 'rect', w: 600, h: 300, hero: 'card', in: 'popIn' }, { type: 'rect', w: 1080, h: 1920, matte: { layer: { text: 'SALE', size: 300 }, mode: 'invert' } }] }] });
+  assert.strictEqual(v8.scenes[0].duration, 2); assert.strictEqual(v8.scenes[1].duration, 2);
+  assert.deepStrictEqual(v8.scenes[1].heroes, [[0, 0]]);
+  assert(v8.scenes[1].transition && v8.scenes[0].layers[0].out === null && v8.scenes[1].layers[0].in === null, 'hero: transition added, exit/entrance removed');
+  assert.throws(() => lampo.validate({ scenes: [{ duration: '2b', layers: [] }] }), /needs "bpm"/);
+  assert.throws(() => lampo.validate({ scenes: [{ duration: 1, layers: [{ type: 'rect', blend: 'burn' }] }] }), /blend modes/i);
+  assert.throws(() => lampo.validate({ scenes: [{ duration: 1, layers: [{ type: 'rect', matte: { mode: 'alpha' } }] }] }), /needs a "layer"/);
+  const lint = lampo.validate({ scenes: [{ duration: 4, layers: [1, 2, 3, 4].map((k) => ({ type: 'rect', y: k * 300, in: 'fade' })) }] }).warnings;
+  assert(lint.some((w) => /enter at the same time/.test(w)) && lint.some((w) => /nothing moves/.test(w)), 'motion lint');
+  await lampo.preview(v8, path.join(dir, 'v8.png'), { times: [0.2, 1.75, 1.9, 2.5] });
   assert(p.layout && Array.isArray(p.layout.issues) && p.layout.frames.length, 'preview returns layout report');
   const lay = await lampo.preview({ width: 1080, height: 1920, scenes: [{ duration: 2, layers: [
     { type: 'text', text: 'BOTTOM', size: 120, y: '92%' },

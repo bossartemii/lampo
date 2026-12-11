@@ -163,7 +163,7 @@ function computeState(L, lt, win) {
     else {
       const d = L.in.duration ?? fx.duration;
       const p = getEasing(L.in.easing || fx.easing || 'apple')((lt - (L.in.delay ?? 0)) / d);
-      fx.apply(s, p, null);
+      fx.apply(s, p, null, L.in);
     }
   }
   if (L.out) {
@@ -173,7 +173,7 @@ function computeState(L, lt, win) {
     if (fx.split) split.out = { fx, opts: L.out, t: lt - outStart };
     else if (lt >= outStart) {
       const p = 1 - getEasing(L.out.easing || 'in')((lt - outStart) / d);
-      fx.apply(s, p, null);
+      fx.apply(s, p, null, L.out);
     }
   }
   for (const lp of L.loop || []) loop[lp.effect](s, lt - (lp.delay ?? 0), lp, win);
@@ -235,6 +235,26 @@ function formatNumber(v, L, theme) {
 // layout probe: while set (by preview with a report), every drawn text records where it really landed
 let probe = null, probeScene = null;
 const setProbe = (p) => { probe = p; };
+
+// order of a text stagger: which unit starts first
+function staggerOrder(order, n) {
+  const mid = (n - 1) / 2;
+  if (order === 'reverse') return (i) => n - 1 - i;
+  if (order === 'center') return (i) => Math.abs(i - mid);
+  if (order === 'edges') return (i) => mid - Math.abs(i - mid);
+  if (order === 'random') {
+    const r = Array.from({ length: n }, (_, i) => i);
+    let seed = 7 + n;
+    for (let i = n - 1; i > 0; i--) { seed = (seed * 16807) % 2147483647; const j = seed % (i + 1); [r[i], r[j]] = [r[j], r[i]]; }
+    return (i) => r[i];
+  }
+  return (i) => i;
+}
+
+// "blend" on a layer: After Effects names → canvas composite operations
+const BLEND = { normal: 'source-over', multiply: 'multiply', screen: 'screen', overlay: 'overlay', darken: 'darken', lighten: 'lighten',
+  colorDodge: 'color-dodge', colorBurn: 'color-burn', hardLight: 'hard-light', softLight: 'soft-light', difference: 'difference',
+  exclusion: 'exclusion', hue: 'hue', saturation: 'saturation', color: 'color', luminosity: 'luminosity', add: 'lighter', plus: 'lighter' };
 
 function drawText(ctx, L, theme, spec, s, split, scaleOut, lt) {
   const lay = layoutText(ctx, L, theme, spec);
@@ -301,7 +321,7 @@ function drawText(ctx, L, theme, spec, s, split, scaleOut, lt) {
 
   // animatable units in reading order
   const anySplit = split.in || split.out;
-  const mode = (split.in || split.out)?.fx.split || 'none';
+  const mode = split.in?.opts.by || split.in?.fx.split || split.out?.opts.by || split.out?.fx.split || 'none';
   const units = [];
   lay.lines.forEach((line, li) => {
     const lx = tb.x + (align === 'left' ? 0 : align === 'right' ? lay.w - line.w : (lay.w - line.w) / 2);
@@ -313,22 +333,23 @@ function drawText(ctx, L, theme, spec, s, split, scaleOut, lt) {
     }
   });
 
-  const timing = {};
-  for (const ph of ['in', 'out']) if (split[ph]) timing[ph] = splitTiming(split[ph].fx, split[ph].opts, units.length);
+  units.forEach((u, i) => { u.i = i; u.n = units.length; });
+  const timing = {}, order = {};
+  for (const ph of ['in', 'out']) if (split[ph]) { timing[ph] = splitTiming(split[ph].fx, split[ph].opts, units.length); order[ph] = staggerOrder(split[ph].opts.order, units.length); }
 
   const baseAlpha = ctx.globalAlpha;
   units.forEach((u, i) => {
     const us = { opacity: 1, dx: 0, dy: 0, scale: 1, scaleX: 1, scaleY: 1, rotate: 0, blur: 0, skew: 0 };
     if (split.in) {
       const tm = timing.in;
-      const p = getEasing(split.in.opts.easing || split.in.fx.easing || 'apple')((split.in.t - i * tm.stagger) / tm.unitDur);
-      split.in.fx.apply(us, p, u);
+      const p = getEasing(split.in.opts.easing || split.in.fx.easing || 'apple')((split.in.t - order.in(i) * tm.stagger) / tm.unitDur);
+      split.in.fx.apply(us, p, u, split.in.opts);
     }
     if (split.out) {
       const tm = timing.out;
       // on exit, units leave in the same order
-      const q = (split.out.t - i * tm.stagger) / tm.unitDur;
-      if (q > 0) split.out.fx.apply(us, 1 - getEasing(split.out.opts.easing || 'in')(q), u);
+      const q = (split.out.t - order.out(i) * tm.stagger) / tm.unitDur;
+      if (q > 0) split.out.fx.apply(us, 1 - getEasing(split.out.opts.easing || 'in')(q), u, split.out.opts);
     }
     if (us.opacity <= 0.002 || us.scale <= 1e-3) return;
     ctx.save();
@@ -535,14 +556,16 @@ function drawPhone(ctx, L, s, lt, win, env) {
 }
 
 // pt = time in the parent (scene, group or whole video); the layer's own clock starts at its "start"
-function drawLayer(ctx, L, pt, win, env, frame) {
+function drawLayer(ctx, L, pt, win, env, frame, inMatte) {
+  if (env.hidden && env.hidden.has(L)) return;
   const lt = pt - win.start;
   if (lt < 0 || lt > win.dur + 1e-6) return;
+  if (L.matte && !inMatte) { drawMatted(ctx, L, pt, win, env, frame); return; }
   const { s, split } = computeState(L, lt, win);
   frame = frame || { w: env.spec.width, h: env.spec.height };
   const resolve = (prop, v) => (prop === 'x' ? resolvePos(v, frame.w, frame.w / 2) : prop === 'y' ? resolvePos(v, frame.h, frame.h / 2) : v);
   let px = resolvePos(L.x, frame.w, frame.w / 2), py = resolvePos(L.y, frame.h, frame.h / 2);
-  const orig = L;
+  const orig = (env.alias && env.alias.get(L)) || L;
   if (L.keyframes && L.keyframes.length) {
     const kv = shapes.keyframeValues(L.keyframes, lt, resolve);
     if (kv.x != null) px = kv.x;
@@ -570,6 +593,7 @@ function drawLayer(ctx, L, pt, win, env, frame) {
     return;
   }
   ctx.save();
+  if (L.blend && !inMatte) ctx.globalCompositeOperation = BLEND[L.blend] || 'source-over';
   ctx.translate(px, py);
   if ((L.type === 'text' || L.type === 'counter') && L.maxWidth == null && frame.w !== env.spec.width) L = { ...L, maxWidth: frame.w * 0.86 };
   if (L.type === 'text') drawText(ctx, L, env.theme, env.spec, s, split, env.scaleOut, lt);
@@ -593,6 +617,89 @@ function drawLayer(ctx, L, pt, win, env, frame) {
   else if (L.type === 'phone') drawPhone(ctx, orig === L ? L : Object.assign(Object.create(orig), L), s, lt, win, env);
   else drawShape(ctx, L, env.theme, s, env.scaleOut);
   ctx.restore();
+}
+
+// track matte: the layer is drawn only where its matte layer is (alpha), where it is not (invert),
+// or as much as the matte is bright (luma). Both are drawn offscreen with the same transform.
+function drawMatted(ctx, L, pt, win, env, frame) {
+  const m = L.matte, ML = m.layer;
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  const depth = (env.matteDepth || 0) + 1;
+  env.matteDepth = depth;
+  try {
+    env.mattes = env.mattes || [];
+    let pair = env.mattes[depth];
+    if (!pair || pair[0].width !== W || pair[0].height !== H) pair = env.mattes[depth] = [createCanvas(W, H), createCanvas(W, H)];
+    const T = ctx.getTransform();
+    const [C, M] = pair.map((c) => {
+      const x = c.getContext('2d');
+      x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.filter = 'none'; x.globalCompositeOperation = 'source-over';
+      x.clearRect(0, 0, W, H); x.setTransform(T);
+      return x;
+    });
+    drawLayer(C, L, pt, win, env, frame, true);
+    const mwin = ML.start != null || ML.end != null || ML.duration != null ? layerWindow(ML, win.end) : win;
+    drawLayer(M, ML, pt, mwin, env, frame);
+    M.setTransform(1, 0, 0, 1, 0, 0);
+    if (m.mode === 'luma') {
+      const img = M.getImageData(0, 0, W, H), d = img.data;
+      for (let i = 0; i < d.length; i += 4) { d[i + 3] = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) * d[i + 3] / 255; d[i] = d[i + 1] = d[i + 2] = 0; }
+      M.putImageData(img, 0, 0);
+    }
+    C.setTransform(1, 0, 0, 1, 0, 0);
+    C.globalCompositeOperation = m.mode === 'invert' ? 'destination-out' : 'destination-in';
+    C.drawImage(M.canvas, 0, 0);
+    C.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (L.blend) ctx.globalCompositeOperation = BLEND[L.blend] || 'source-over';
+    ctx.drawImage(C.canvas, 0, 0);
+    ctx.restore();
+  } finally { env.matteDepth = depth - 1; }
+}
+
+// ---------- hero layers: shared-element match cut across a transition ----------
+
+const HERO_CONTENT = ['type', 'text', 'src', 'd', 'shape', 'name', 'icon'];
+
+// the resting geometry of a layer at its local time (keyframes included, enter/exit effects not)
+function heroProps(L, lt, frame) {
+  const res = (prop, v) => (prop === 'x' ? resolvePos(v, frame.w, frame.w / 2) : prop === 'y' ? resolvePos(v, frame.h, frame.h / 2) : v);
+  const o = { x: res('x', L.x), y: res('y', L.y), scale: L.scale ?? 1, rotate: L.rotate ?? 0, opacity: L.opacity ?? 1, w: L.w, h: L.h, r: L.r, radius: L.radius, size: L.size, color: L.color, fill: L.fill };
+  if (L.keyframes && L.keyframes.length) {
+    const kv = shapes.keyframeValues(L.keyframes, lt, res);
+    for (const k of ['x', 'y', 'w', 'h', 'r', 'radius', 'size', 'color']) if (kv[k] != null) o[k] = kv[k];
+    if (kv.scale != null) o.scale *= kv.scale;
+    if (kv.rotate != null) o.rotate += kv.rotate;
+    if (kv.opacity != null) o.opacity *= kv.opacity;
+  }
+  return o;
+}
+
+function drawHero(ctx, h, t, A, B, p, env) {
+  const frame = { w: env.spec.width, h: env.spec.height };
+  const a = heroProps(h.a, t - A.start - (h.a.start ?? 0), frame), b = heroProps(h.b, t - B.start - (h.b.start ?? 0), frame);
+  const mix = {};
+  for (const k of Object.keys(b)) {
+    if (a[k] == null || b[k] == null) mix[k] = b[k] ?? a[k];
+    else if (typeof a[k] === 'number' && typeof b[k] === 'number') mix[k] = lerp(a[k], b[k], p);
+    else if (typeof a[k] === 'string' && typeof b[k] === 'string') mix[k] = shapes.mixColor(a[k], b[k], p);
+    else mix[k] = p < 0.5 ? a[k] : b[k];
+  }
+  const win = layerWindow(h.b, B.duration);
+  const base = { ...h.b, ...mix, in: null, out: null, keyframes: null, matte: h.b.matte && { ...h.b.matte } };
+  env.alias = env.alias || new WeakMap();
+  const same = HERO_CONTENT.every((k) => h.a[k] === h.b[k]);
+  if (same) { env.alias.set(base, h.b); drawLayer(ctx, base, t - B.start, win, env); return; }
+  // different content (text, image, shape): cross-dissolve it while the geometry morphs
+  const fromA = { ...base, opacity: mix.opacity * (1 - p) };
+  for (const k of HERO_CONTENT) fromA[k] = h.a[k];
+  if (h.a.layers) fromA.layers = h.a.layers;
+  env.alias.set(fromA, h.a);
+  drawLayer(ctx, fromA, t - B.start, win, env);
+  const toB = { ...base, opacity: mix.opacity * p };
+  env.alias.set(toB, h.b);
+  drawLayer(ctx, toB, t - B.start, win, env);
 }
 
 // ---------- backgrounds ----------
@@ -776,7 +883,10 @@ async function createRenderer(spec) {
     } else {
       const tr = B.transition;
       const q = easings.inOut((t - B.start) / tr.duration);
+      const heroes = (B.heroes || []).map(([ia, ib]) => ({ a: A.layers[ia], b: B.layers[ib] })).filter((h) => h.a && h.b);
+      if (heroes.length) env.hidden = new Set(heroes.flatMap((h) => [h.a, h.b]));
       const a = renderSceneTo(offA, A, t), b = renderSceneTo(offB, B, t);
+      env.hidden = null;
       const put = (img, alpha, dx = 0, dy = 0, sc = 1, blur = 0) => {
         ctx.save();
         ctx.globalAlpha = clamp01(alpha);
@@ -848,6 +958,12 @@ async function createRenderer(spec) {
         default: put(b, 1);
       }
       ctx.setTransform(scaleOut, 0, 0, scaleOut, 0, 0);
+      if (heroes.length) {
+        // the shared elements glide from their place in A to their place in B, over both scenes
+        const hp = getEasing(tr.easing || 'inOut')((t - B.start) / tr.duration);
+        probeScene = B;
+        for (const h of heroes) drawHero(ctx, h, t, A, B, hp, env);
+      }
     }
     // global layers on top of everything, absolute time
     ctx.setTransform(scaleOut, 0, 0, scaleOut, 0, 0);

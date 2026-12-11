@@ -72,6 +72,15 @@ const enter = {
   // cascade: letters fall from above with a little tilt
   cascade:   { duration: 0.6, split: 'char', stagger: 0.04, easing: 'backOut', apply: (s, p, u) => { s.opacity *= Math.min(1, Math.max(0, p) * 2); s.dy -= (1 - p) * u.h * 0.9; s.rotate += (1 - p) * -25; } },
   // typewriter: total duration is split across characters (see splitTiming)
+  // composable text animator: "by" char|word|line, "from" the start state of each unit, "order" of the stagger
+  animate:   { duration: 0.7, split: 'word', stagger: 0.05, easing: 'snappy', apply: (s, p, u, o) => {
+    const f = (o && o.from) || { opacity: 0, y: 40 }, q = 1 - p;
+    s.opacity *= Math.max(0, (f.opacity ?? 0) + (1 - (f.opacity ?? 0)) * p);
+    s.dx += (f.x ?? 0) * q; s.dy += (f.y ?? 0) * q;
+    s.scale *= (f.scale ?? 1) + (1 - (f.scale ?? 1)) * p;
+    s.rotate += (f.rotate ?? 0) * q; s.skew += (f.skew ?? 0) * q; s.blur += (f.blur ?? 0) * Math.max(0, q);
+    if (u && f.tracking) s.dx += (u.i - (u.n - 1) / 2) * f.tracking * q;
+  } },
   typewriter:{ duration: 1.2, split: 'char', typewriter: true, easing: 'linear', apply: (s, p) => { s.opacity *= p >= 1 ? 1 : 0; } },
 };
 

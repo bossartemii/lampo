@@ -5,6 +5,7 @@ lampo-out/
 
 !docs/media/*.mp4
 !examples/media/*.mp4
+!docs/effects/clips/*.mp4
 
 *.backup
 *.pre-*

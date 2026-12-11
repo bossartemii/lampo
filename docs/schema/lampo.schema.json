@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bossartemii.github.io/lampo/schema/lampo.schema.json",
-  "title": "Lampo spec (engine 0.7.0)",
+  "title": "Lampo spec (engine 0.8.0)",
   "description": "A Lampo video: scenes of layers with named effects. Reference: https://github.com/bossartemii/lampo/blob/main/src/guide.md",
   "type": "object",
   "required": [
@@ -84,16 +84,32 @@
             "$ref": "#/$defs/sound"
           },
           "at": {
-            "type": "number",
-            "description": "seconds"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+              }
+            ],
+            "description": "seconds (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
           },
           "volume": {
             "type": "number",
             "description": "0..1"
           },
           "duration": {
-            "type": "number",
-            "description": "seconds"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+              }
+            ],
+            "description": "seconds (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
           }
         }
       }
@@ -181,6 +197,26 @@
         "$ref": "#/$defs/layer"
       }
     },
+    "bpm": {
+      "type": "number",
+      "description": "beats per minute: times can then be written as \"2b\" (beats) or \"1bar\" (4 beats)",
+      "minimum": 20,
+      "maximum": 300
+    },
+    "loudness": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": -40,
+          "maximum": -5
+        },
+        {
+          "const": false
+        }
+      ],
+      "default": -14,
+      "description": "LUFS target of the final mix, or false"
+    },
     "version": {},
     "name": {},
     "title": {},
@@ -239,6 +275,7 @@
         "wordsFlip",
         "lettersBlur",
         "cascade",
+        "animate",
         "typewriter"
       ],
       "markdownEnumDescriptions": [
@@ -285,6 +322,7 @@
         "a playful headline with rhythm",
         "premium short titles, letter by letter from blur",
         "a cinematic title falling into place letter by letter",
+        "a custom text build: pick the unit (by), the start state (from) and the order; for a signature title",
         "prompts, search bars, code, chat"
       ]
     },
@@ -427,6 +465,10 @@
             "out",
             "inOut",
             "apple",
+            "snappy",
+            "whip",
+            "heavy",
+            "anticipate",
             "expoOut",
             "backOut",
             "elasticOut",
@@ -458,19 +500,101 @@
               "$ref": "#/$defs/enterName"
             },
             "delay": {
-              "type": "number",
-              "description": "seconds after the layer start"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+                }
+              ],
+              "description": "seconds after the layer start (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
             },
             "duration": {
-              "type": "number",
-              "description": "seconds"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+                }
+              ],
+              "description": "seconds (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
             },
             "easing": {
               "$ref": "#/$defs/easing"
             },
             "stagger": {
-              "type": "number",
-              "description": "seconds between units (text effects)"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+                }
+              ],
+              "description": "seconds between units (text effects) (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
+            },
+            "by": {
+              "type": "string",
+              "enum": [
+                "char",
+                "word",
+                "line"
+              ],
+              "description": "text unit to animate (text effects)"
+            },
+            "order": {
+              "type": "string",
+              "enum": [
+                "forward",
+                "reverse",
+                "center",
+                "edges",
+                "random"
+              ],
+              "description": "which unit starts first (text effects)"
+            },
+            "from": {
+              "type": "object",
+              "description": "\"animate\": the start state of each unit",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "description": "pixels"
+                },
+                "y": {
+                  "type": "number",
+                  "description": "pixels"
+                },
+                "scale": {
+                  "type": "number",
+                  "description": ""
+                },
+                "rotate": {
+                  "type": "number",
+                  "description": "degrees"
+                },
+                "skew": {
+                  "type": "number",
+                  "description": "degrees"
+                },
+                "blur": {
+                  "type": "number",
+                  "description": "pixels"
+                },
+                "opacity": {
+                  "type": "number",
+                  "description": "0..1"
+                },
+                "tracking": {
+                  "type": "number",
+                  "description": "extra pixels between units"
+                }
+              }
             }
           },
           "required": [
@@ -501,12 +625,28 @@
               "description": "strength"
             },
             "period": {
-              "type": "number",
-              "description": "seconds per cycle"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+                }
+              ],
+              "description": "seconds per cycle (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
             },
             "delay": {
-              "type": "number",
-              "description": "seconds before it starts"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+                }
+              ],
+              "description": "seconds before it starts (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
             }
           },
           "required": [
@@ -533,8 +673,16 @@
               "$ref": "#/$defs/sound"
             },
             "at": {
-              "type": "number",
-              "description": "seconds"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+                }
+              ],
+              "description": "seconds (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
             },
             "volume": {
               "type": "number",
@@ -592,12 +740,28 @@
               "description": "strength"
             },
             "start": {
-              "type": "number",
-              "description": "seconds"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+                }
+              ],
+              "description": "seconds (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
             },
             "duration": {
-              "type": "number",
-              "description": "seconds"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+                }
+              ],
+              "description": "seconds (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
             },
             "easing": {
               "$ref": "#/$defs/easing"
@@ -616,8 +780,16 @@
       ],
       "properties": {
         "t": {
-          "type": "number",
-          "description": "seconds from the layer start"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+            }
+          ],
+          "description": "seconds from the layer start (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
         },
         "x": {
           "anyOf": [
@@ -769,12 +941,28 @@
           ]
         },
         "start": {
-          "type": "number",
-          "description": "seconds from the scene start"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+            }
+          ],
+          "description": "seconds from the scene start (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
         },
         "end": {
-          "type": "number",
-          "description": "seconds from the scene start"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+            }
+          ],
+          "description": "seconds from the scene start (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
         },
         "in": {
           "$ref": "#/$defs/effect"
@@ -926,6 +1114,54 @@
             "$ref": "#/$defs/layer"
           }
         },
+        "blend": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "multiply",
+            "screen",
+            "overlay",
+            "darken",
+            "lighten",
+            "colorDodge",
+            "colorBurn",
+            "hardLight",
+            "softLight",
+            "difference",
+            "exclusion",
+            "hue",
+            "saturation",
+            "color",
+            "luminosity",
+            "add",
+            "plus"
+          ],
+          "description": "blend mode with what is below"
+        },
+        "matte": {
+          "type": "object",
+          "required": [
+            "layer"
+          ],
+          "description": "track matte: this layer shows only inside (alpha), outside (invert) or by the brightness (luma) of another layer",
+          "properties": {
+            "layer": {
+              "$ref": "#/$defs/layer"
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "alpha",
+                "invert",
+                "luma"
+              ]
+            }
+          }
+        },
+        "hero": {
+          "type": "string",
+          "description": "shared element: the same name in two consecutive scenes glides from one to the other during the transition"
+        },
         "id": {},
         "note": {},
         "skew": {},
@@ -999,9 +1235,17 @@
       ],
       "properties": {
         "duration": {
-          "type": "number",
-          "description": "seconds",
-          "exclusiveMinimum": 0
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "string",
+              "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+            }
+          ],
+          "description": "seconds (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
         },
         "background": {
           "description": "a color, a gradient array, or { \"type\": \"gradient\" | \"glow\" | \"image\" | \"video\", … }"
@@ -1035,8 +1279,16 @@
                   "$ref": "#/$defs/transitionName"
                 },
                 "duration": {
-                  "type": "number",
-                  "description": "seconds"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^-?[0-9.]+ *(b|beat|beats|bar|bars)$"
+                    }
+                  ],
+                  "description": "seconds (or beats \"2b\" / bars \"1bar\" with \"bpm\")"
                 },
                 "color": {
                   "type": "string"

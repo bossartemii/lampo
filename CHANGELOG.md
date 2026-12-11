@@ -3,6 +3,22 @@
 Lampo follows [semantic versioning](https://semver.org). Until 1.0, a minor version may change the JS API;
 the spec format stays backward compatible (a spec that rendered keeps rendering).
 
+## 0.8.0 · 2026-12-11
+
+- **Hero layers (match cut).** The same `"hero": "name"` in two consecutive scenes: the element glides from one
+  scene to the next during the transition (position, size, scale, rotation, radius, color, font size; different
+  text or image cross-dissolves). No transition set → a 0.6 s fade is added.
+- **Blend modes** on every layer (`"blend": "difference"`, screen, multiply, overlay, softLight, add, …).
+- **Track mattes**: `"matte": { "layer": {...}, "mode": "alpha" | "invert" | "luma" }` (video inside text, cut-outs).
+- **Text animator**: `"effect": "animate"` with `by` (char/word/line), `from` (y, x, scale, rotate, skew, blur,
+  opacity, tracking) and `order` (forward, reverse, center, edges, random; works on every text effect).
+- **Easings** from agency speed graphs: snappy, whip, heavy, anticipate.
+- **Musical time**: `"bpm": 124` at the top level, then any time can be `"2b"` (beats) or `"1bar"`.
+- **Audio**: music ducks under clip audio (`audio.duck`, default 8:1); the final mix is normalized to −14 LUFS
+  (`"loudness"`, or `false`).
+- **Motion lint** in validate: `motion:` warnings for layers entering all at once, linear easing on text,
+  and scenes where nothing moves for more than a second.
+
 ## 0.7.0 · 2026-12-11
 
 - **Layout check in preview.** `preview` (JS, CLI, `lampo_preview`) measures every text it draws and reports:

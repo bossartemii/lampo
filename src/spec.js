@@ -25,6 +25,49 @@ const QUALITY = {
 
 const LAYER_TYPES = ['text', 'rect', 'circle', 'image', 'video', 'counter', 'line', 'path', 'icon', 'spinner', 'group', 'phone', 'cursor', 'particles'];
 
+// Keys the engine reads. Anything else is reported as a warning (never an error), with the closest key,
+// so a typo like "siz" or "colour" doesn't silently do nothing.
+const SPEC_KEYS = ['$schema', 'version', 'name', 'title', 'description', 'format', 'width', 'height', 'fps', 'quality', 'scale', 'crf', 'theme', 'fonts', 'audio', 'sfx', 'sounds', 'scenes', 'layers', 'vignette', 'look', 'motionBlur', 'captions', 'baseDir', 'duration', 'outScale', 'outWidth', 'outHeight', 'encode', 'totalFrames'];
+const SCENE_KEYS = ['name', 'id', 'note', 'duration', 'background', 'backgroundDepth', 'camera', 'transition', 'layers', 'sfx', 'vignette', 'start', 'end'];
+const LAYER_KEYS = ['name', 'id', 'note', 'type', 'x', 'y', 'w', 'h', 'r', 'anchor', 'start', 'end', 'in', 'out', 'loop', 'keyframes', 'depth', 'opacity', 'scale', 'rotate', 'skew', 'color', 'colors', 'fill', 'stroke', 'strokeWidth', 'radius', 'shadow', 'glow', 'bg', 'clip', 'sfx',
+  'text', 'size', 'weight', 'font', 'italic', 'align', 'lineHeight', 'letterSpacing', 'maxWidth', 'wrap', 'fit', 'accent', 'caret', 'caretColor', 'icon', 'iconColor', 'iconDraw', 'iconDrawDuration', 'iconScale', 'iconWeight', 'rgbColors',
+  'from', 'to', 'decimals', 'prefix', 'suffix', 'locale', 'grouping', 'countDelay', 'countDuration',
+  'src', 'rate', 'overlay', 'trim', 'volume', 'muted', 'clipLoop', 'kenburns',
+  'shape', 'd', 'viewBox', 'path', 'taps', 'style', 'rippleColor', 'track', 'border', 'edgeColor', 'layers', 'screen', 'statusBar', 'statusColor', 'time', 'frameColor', 'preset', 'count', 'speed', 'seed', 'dur', 'duration'];
+
+// "rize" → rise: the closest name by edit distance, if it is close enough to be a typo
+function closest(word, list) {
+  const d = (a, b) => {
+    a = a.toLowerCase(); b = b.toLowerCase();
+    const m = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) m[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return m[a.length][b.length];
+  };
+  let best = null, bd = Infinity;
+  for (const c of list) { const x = d(String(word), c); if (x < bd) { bd = x; best = c; } }
+  return best && bd <= Math.max(2, Math.floor(String(word).length / 3)) ? best : null;
+}
+
+// adds "Did you mean …?" to the messages that list the valid names
+function withSuggestions(problems) {
+  return problems.map((p) => {
+    const m = /"([^"]+)" does not exist\. [A-Za-z ]+: ([^(]+)/.exec(p);
+    if (!m) return p;
+    const best = closest(m[1], m[2].split(',').map((x) => x.trim()).filter(Boolean));
+    return best ? `${p} Did you mean "${best}"?` : p;
+  });
+}
+
+function unknownKeys(obj, known, where, warnings) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
+  for (const k of Object.keys(obj)) {
+    if (known.includes(k) || k.startsWith('_') || k.startsWith('$')) continue;
+    const best = closest(k, known);
+    warnings.push(`${where ? where + '.' : ''}${k}: unknown key, ignored.${best ? ` Did you mean "${best}"?` : ''}`);
+  }
+}
+
 class SpecError extends Error {
   constructor(problems) {
     super('Invalid spec:\n- ' + problems.join('\n- '));
@@ -63,6 +106,8 @@ function normalize(input, { baseDir = process.cwd() } = {}) {
   }
   const spec = typeof input === 'string' ? parseLoose(input) : JSON.parse(JSON.stringify(input));
   const problems = [];
+  const warnings = [];
+  unknownKeys(spec, SPEC_KEYS, '', warnings);
 
   let [w, h] = FORMATS[spec.format || '9:16'] || [];
   if (!w) {
@@ -117,6 +162,8 @@ function normalize(input, { baseDir = process.cwd() } = {}) {
   spec.sounds.forEach((x, i) => { checkSound(x, `sounds[${i}]`); if (!(x.at >= 0)) problems.push(`sounds[${i}]: "at" (seconds) is required`); });
 
   const checkLayer = (L, where) => {
+    if (!L || typeof L !== 'object' || Array.isArray(L)) { problems.push(`${where}: a layer must be an object`); return; }
+    unknownKeys(L, LAYER_KEYS, where, warnings);
     if (!L.type) L.type = L.text != null ? 'text' : L.path || L.taps ? 'cursor' : L.shape || L.d ? 'path' : L.layers ? 'group' : L.src ? (/\.(mp4|mov|m4v|webm|mkv|avi)(\?|$)/i.test(L.src) ? 'video' : 'image') : 'rect';
     if (!LAYER_TYPES.includes(L.type)) problems.push(`${where}: type "${L.type}" does not exist. Types: ${LAYER_TYPES.join(', ')}`);
     if (L.type === 'text' && (L.text == null || L.text === '')) problems.push(`${where}: a text layer needs "text"`);
@@ -163,6 +210,7 @@ function normalize(input, { baseDir = process.cwd() } = {}) {
   let cursor = 0;
   spec.scenes.forEach((S, i) => {
     const where = `scenes[${i}]`;
+    unknownKeys(S, SCENE_KEYS, where, warnings);
     if (typeof S.duration !== 'number' || !Number.isFinite(S.duration) || S.duration <= 0) {
       problems.push(`${where}: "duration" must be a positive finite number of seconds`);
     }
@@ -201,7 +249,8 @@ function normalize(input, { baseDir = process.cwd() } = {}) {
   spec.layers = spec.layers || [];
   spec.layers.forEach((L, j) => checkLayer(L, `layers[${j}]`));
 
-  if (problems.length) throw new SpecError(problems);
+  if (problems.length) throw new SpecError(withSuggestions(problems));
+  Object.defineProperty(spec, 'warnings', { value: warnings, enumerable: false });
   const q = QUALITY[spec.quality];
   spec.outScale = spec.scale ?? q.scale;
   spec.outWidth = Math.round((spec.width * spec.outScale) / 2) * 2;
@@ -211,4 +260,4 @@ function normalize(input, { baseDir = process.cwd() } = {}) {
   return spec;
 }
 
-module.exports = { normalize, parseLoose, SpecError, FORMATS, QUALITY, LAYER_TYPES };
+module.exports = { normalize, parseLoose, SpecError, FORMATS, QUALITY, LAYER_TYPES, SPEC_KEYS, SCENE_KEYS, LAYER_KEYS, closest };

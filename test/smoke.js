@@ -59,9 +59,11 @@ const captions = require('../src/captions');
   execFileSync(ffmpegPath(), ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=30', path.join(dir, 'a.mp3')]);
 
   const fx = lampo.effects();
+  // every effect, loop and transition says when to use it
+  for (const kind of ['enter', 'loop', 'transitions']) for (const e of fx[kind]) assert(e.use && e.intents?.length && e.intents.every((x) => fx.intents.includes(x)), `${kind} "${e.name}" has no hint in src/hints.js`);
   const scenes = fx.transitions.map((tr, i) => ({
     duration: 1.2,
-    transition: tr,
+    transition: tr.name,
     background: [i % 2 ? '#111' : { type: 'glow' }, { type: 'gradient', colors: ['#000', '#333'], animate: 20 }, { type: 'image', src: 'img.png' }][i % 3],
     layers: [],
   }));
@@ -70,7 +72,7 @@ const captions = require('../src/captions');
     const L = e.textOnly ? { text: `Test **${e.name}**\nsecond line`, size: 60 } : [{ type: 'rect', w: 200, h: 80, radius: 12 }, { type: 'circle', r: 50 }, { type: 'line', w: 300 }, { type: 'image', src: 'img.png', w: 240, radius: 20, shadow: true }][i % 4];
     S.layers.push({ ...L, y: `${20 + (S.layers.length * 12) % 70}%`, in: e.name, out: e.name });
   });
-  fx.loop.forEach((l, i) => scenes[i % scenes.length].layers.push({ type: 'counter', to: 1234.5, decimals: 1, prefix: '€ ', size: 50, y: '85%', loop: l }));
+  fx.loop.forEach((l, i) => scenes[i % scenes.length].layers.push({ type: 'counter', to: 1234.5, decimals: 1, prefix: '€ ', size: 50, y: '85%', loop: l.name }));
   scenes[1].layers.push({ text: 'manual', size: 40, y: '10%', sfx: { sound: 'chime', at: 0.1 } });
   scenes[2].background = { type: 'video', src: 'clip.mp4', overlay: 'rgba(0,0,0,.3)' };
   scenes[3].layers.push({ type: 'video', src: 'clip.mp4', w: 500, radius: 30, rate: 0.5, loop: false, audio: true, in: 'scaleIn' });
@@ -120,7 +122,7 @@ const captions = require('../src/captions');
   assert.throws(() => lampo.validate({ scenes: [{ duration: 'abc' }] }), /duration.*positive finite number/);
   assert.throws(() => lampo.validate({ scale: -1, scenes: [{ duration: 1 }] }), /scale must be a positive finite number/);
   const firstTransition = fx.transitions[0];
-  const transitionType = typeof firstTransition === 'string' ? firstTransition : firstTransition.type;
+  const transitionType = typeof firstTransition === 'string' ? firstTransition : firstTransition.name;
   assert.throws(() => lampo.validate({
     scenes: [
       { duration: 1 },

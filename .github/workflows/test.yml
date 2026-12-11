@@ -2,14 +2,27 @@ name: test
 on: [push, pull_request]
 jobs:
   smoke:
+    name: ${{ matrix.os }} · Node ${{ matrix.node }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
+        node: [18, 20, 22, 24]
+        include:
+          - os: macos-latest
+            node: 22
+          - os: windows-latest
+            node: 22
+            experimental: true
     runs-on: ${{ matrix.os }}
+    # Windows is new in the matrix (paths with backslashes): reported, not blocking, until it has passed once
+    continue-on-error: ${{ matrix.experimental == true }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
       - run: npm install
       - run: npm test
+      # a real render through the CLI, the way users run it
+      - run: node cli/lampo.js render examples/coffee.json -o smoke.mp4 -q draft

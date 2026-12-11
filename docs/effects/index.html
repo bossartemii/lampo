@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lampo effects — every effect, loop and transition</title>
+<meta name="description" content="78 Lampo effects rendered by the engine itself, with when to use each one.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --paper: #eef0f3; --ink: #000; --muted: #4a4f5a; --line: #cfd3da; --bolt: #ffe14d; --signal: #2f5bff;
+    --sans: "Instrument Sans", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.5 var(--sans); }
+  a { color: var(--signal); text-underline-offset: 3px; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 22px; color: var(--ink); text-decoration: none; }
+  nav { display: flex; gap: 18px; flex-wrap: wrap; } nav a { color: var(--ink); text-decoration: none; } nav a:hover { text-decoration: underline; }
+  h1 { font-size: clamp(36px, 6vw, 64px); letter-spacing: -0.04em; line-height: 1; margin: 24px 0 12px; }
+  .lede { color: var(--muted); max-width: 62ch; margin: 0 0 24px; }
+  .tools { position: sticky; top: 0; background: var(--paper); padding: 12px 0; z-index: 2; display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .row button { font: 600 14px var(--sans); border: 1.5px solid var(--ink); background: #fff; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  .row button[aria-pressed="true"] { background: var(--bolt); }
+  input[type=search] { font: 16px var(--sans); padding: 10px 14px; border: 1.5px solid var(--ink); border-radius: 10px; width: min(100%, 360px); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; padding: 24px 0 64px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .card[hidden] { display: none; }
+  .card video { width: 100%; aspect-ratio: 1; display: block; background: #0b0b10; }
+  .card h3 { margin: 12px 14px 2px; font-size: 18px; }
+  .card p { margin: 0 14px 8px; color: var(--muted); font-size: 15px; flex: 1; }
+  .card code { margin: 0 14px 8px; font: 13px var(--mono); background: var(--paper); border-radius: 6px; padding: 4px 8px; overflow-wrap: anywhere; }
+  .intents { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 14px 14px; }
+  .intents span, .tag { font: 600 12px var(--mono); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--muted); }
+  .tag { vertical-align: middle; }
+  .empty { color: var(--muted); padding: 24px 0; }
+  @media (max-width: 520px) { .tools { position: static; } .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .card p { font-size: 14px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="../">⚡ Lampo</a>
+    <nav aria-label="Main"><a href="../">Home</a><a href="../playground/">Playground</a><a href="https://github.com/bossartemii/lampo/blob/main/src/guide.md">Docs</a><a href="https://github.com/bossartemii/lampo">GitHub</a></nav>
+  </header>
+  <h1>Effects</h1>
+  <p class="lede">44 enter effects (every one also works as <code>"out"</code>), 15 loops and 19 transitions, each rendered by Lampo itself. Pick by intent: agents can do the same with <code>lampo effects --intent hook</code>.</p>
+  <div class="tools">
+    <div class="row" role="group" aria-label="Kind"><button type="button" data-kind="all" aria-pressed="true">all</button><button type="button" data-kind="enter" aria-pressed="false">enter</button><button type="button" data-kind="loop" aria-pressed="false">loop</button><button type="button" data-kind="transition" aria-pressed="false">transition</button></div>
+    <div class="row" role="group" aria-label="Intent"><button type="button" data-intent="all" aria-pressed="true">all</button><button type="button" data-intent="hook" aria-pressed="false">hook</button><button type="button" data-intent="reveal" aria-pressed="false">reveal</button><button type="button" data-intent="emphasis" aria-pressed="false">emphasis</button><button type="button" data-intent="support" aria-pressed="false">support</button><button type="button" data-intent="tech" aria-pressed="false">tech</button><button type="button" data-intent="calm" aria-pressed="false">calm</button><button type="button" data-intent="exit" aria-pressed="false">exit</button><button type="button" data-intent="ambient" aria-pressed="false">ambient</button><button type="button" data-intent="cut-soft" aria-pressed="false">cut-soft</button><button type="button" data-intent="cut-hard" aria-pressed="false">cut-hard</button></div>
+    <input type="search" placeholder="Search an effect" aria-label="Search an effect">
+  </div>
+  <main class="grid">
+    <article class="card" data-kind="enter" data-intents="support calm exit" data-name="fade">
+      <video src="clips/enter-fade.mp4" poster="clips/enter-fade.jpg" muted loop playsinline preload="none" aria-label="fade enter preview"></video>
+      <h3>fade</h3>
+      <p>any calm entrance; the safe default for secondary text</p>
+      <code>&quot;in&quot;: &quot;fade&quot;</code>
+      <div class="intents"><span>support</span><span>calm</span><span>exit</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="support" data-name="fadeup">
+      <video src="clips/enter-fadeUp.mp4" poster="clips/enter-fadeUp.jpg" muted loop playsinline preload="none" aria-label="fadeUp enter preview"></video>
+      <h3>fadeUp</h3>
+      <p>subtitles and supporting lines under a headline</p>
+      <code>&quot;in&quot;: &quot;fadeUp&quot;</code>
+      <div class="intents"><span>support</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="support" data-name="fadedown">
+      <video src="clips/enter-fadeDown.mp4" poster="clips/enter-fadeDown.jpg" muted loop playsinline preload="none" aria-label="fadeDown enter preview"></video>
+      <h3>fadeDown</h3>
+      <p>kickers and labels above a headline</p>
+      <code>&quot;in&quot;: &quot;fadeDown&quot;</code>
+      <div class="intents"><span>support</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="support tech" data-name="slideleft">
+      <video src="clips/enter-slideLeft.mp4" poster="clips/enter-slideLeft.jpg" muted loop playsinline preload="none" aria-label="slideLeft enter preview"></video>
+      <h3>slideLeft</h3>
+      <p>items in a sequence (next card, next step)</p>
+      <code>&quot;in&quot;: &quot;slideLeft&quot;</code>
+      <div class="intents"><span>support</span><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="support" data-name="slideright">
+      <video src="clips/enter-slideRight.mp4" poster="clips/enter-slideRight.jpg" muted loop playsinline preload="none" aria-label="slideRight enter preview"></video>
+      <h3>slideRight</h3>
+      <p>answers or replies coming from the other side</p>
+      <code>&quot;in&quot;: &quot;slideRight&quot;</code>
+      <div class="intents"><span>support</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="reveal exit" data-name="scalein">
+      <video src="clips/enter-scaleIn.mp4" poster="clips/enter-scaleIn.jpg" muted loop playsinline preload="none" aria-label="scaleIn enter preview"></video>
+      <h3>scaleIn</h3>
+      <p>buttons, badges, logos: a clean grow from the center</p>
+      <code>&quot;in&quot;: &quot;scaleIn&quot;</code>
+      <div class="intents"><span>reveal</span><span>exit</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="emphasis" data-name="popin">
+      <video src="clips/enter-popIn.mp4" poster="clips/enter-popIn.jpg" muted loop playsinline preload="none" aria-label="popIn enter preview"></video>
+      <h3>popIn</h3>
+      <p>icons, stickers, small numbers: a playful overshoot</p>
+      <code>&quot;in&quot;: &quot;popIn&quot;</code>
+      <div class="intents"><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="hook reveal" data-name="zoomout">
+      <video src="clips/enter-zoomOut.mp4" poster="clips/enter-zoomOut.jpg" muted loop playsinline preload="none" aria-label="zoomOut enter preview"></video>
+      <h3>zoomOut</h3>
+      <p>a big headline that lands from close up</p>
+      <code>&quot;in&quot;: &quot;zoomOut&quot;</code>
+      <div class="intents"><span>hook</span><span>reveal</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="reveal calm exit" data-name="blurin">
+      <video src="clips/enter-blurIn.mp4" poster="clips/enter-blurIn.jpg" muted loop playsinline preload="none" aria-label="blurIn enter preview"></video>
+      <h3>blurIn</h3>
+      <p>premium reveals, logos, product names</p>
+      <code>&quot;in&quot;: &quot;blurIn&quot;</code>
+      <div class="intents"><span>reveal</span><span>calm</span><span>exit</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="emphasis hook" data-name="drop">
+      <video src="clips/enter-drop.mp4" poster="clips/enter-drop.jpg" muted loop playsinline preload="none" aria-label="drop enter preview"></video>
+      <h3>drop</h3>
+      <p>a heavy word falling into place</p>
+      <code>&quot;in&quot;: &quot;drop&quot;</code>
+      <div class="intents"><span>emphasis</span><span>hook</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="emphasis" data-name="spin">
+      <video src="clips/enter-spin.mp4" poster="clips/enter-spin.jpg" muted loop playsinline preload="none" aria-label="spin enter preview"></video>
+      <h3>spin</h3>
+      <p>playful icons or badges; never on long text</p>
+      <code>&quot;in&quot;: &quot;spin&quot;</code>
+      <div class="intents"><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="tech support" data-name="wipe">
+      <video src="clips/enter-wipe.mp4" poster="clips/enter-wipe.jpg" muted loop playsinline preload="none" aria-label="wipe enter preview"></video>
+      <h3>wipe</h3>
+      <p>bars, underlines, progress, a horizontal reveal</p>
+      <code>&quot;in&quot;: &quot;wipe&quot;</code>
+      <div class="intents"><span>tech</span><span>support</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="tech" data-name="wipeup">
+      <video src="clips/enter-wipeUp.mp4" poster="clips/enter-wipeUp.jpg" muted loop playsinline preload="none" aria-label="wipeUp enter preview"></video>
+      <h3>wipeUp</h3>
+      <p>charts and blocks revealed from the bottom</p>
+      <code>&quot;in&quot;: &quot;wipeUp&quot;</code>
+      <div class="intents"><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="tech" data-name="grow">
+      <video src="clips/enter-grow.mp4" poster="clips/enter-grow.jpg" muted loop playsinline preload="none" aria-label="grow enter preview"></video>
+      <h3>grow</h3>
+      <p>progress bars and lines drawn from the left</p>
+      <code>&quot;in&quot;: &quot;grow&quot;</code>
+      <div class="intents"><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="emphasis hook" data-name="stamp">
+      <video src="clips/enter-stamp.mp4" poster="clips/enter-stamp.jpg" muted loop playsinline preload="none" aria-label="stamp enter preview"></video>
+      <h3>stamp</h3>
+      <p>prices, stamps, &quot;SOLD&quot;, a hard landing with impact</p>
+      <code>&quot;in&quot;: &quot;stamp&quot;</code>
+      <div class="intents"><span>emphasis</span><span>hook</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="reveal tech" data-name="draw">
+      <video src="clips/enter-draw.mp4" poster="clips/enter-draw.jpg" muted loop playsinline preload="none" aria-label="draw enter preview"></video>
+      <h3>draw</h3>
+      <p>paths and shapes traced like a pen</p>
+      <code>&quot;in&quot;: &quot;draw&quot;</code>
+      <div class="intents"><span>reveal</span><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="hook tech" data-name="glitch">
+      <video src="clips/enter-glitch.mp4" poster="clips/enter-glitch.jpg" muted loop playsinline preload="none" aria-label="glitch enter preview"></video>
+      <h3>glitch</h3>
+      <p>tech, gaming, nightlife; a hook with attitude</p>
+      <code>&quot;in&quot;: &quot;glitch&quot;</code>
+      <div class="intents"><span>hook</span><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="hook reveal exit" data-name="rush">
+      <video src="clips/enter-rush.mp4" poster="clips/enter-rush.jpg" muted loop playsinline preload="none" aria-label="rush enter preview"></video>
+      <h3>rush</h3>
+      <p>a brand that crashes in at speed</p>
+      <code>&quot;in&quot;: &quot;rush&quot;</code>
+      <div class="intents"><span>hook</span><span>reveal</span><span>exit</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="support" data-name="slideup">
+      <video src="clips/enter-slideUp.mp4" poster="clips/enter-slideUp.jpg" muted loop playsinline preload="none" aria-label="slideUp enter preview"></video>
+      <h3>slideUp</h3>
+      <p>panels and cards rising from below</p>
+      <code>&quot;in&quot;: &quot;slideUp&quot;</code>
+      <div class="intents"><span>support</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="tech" data-name="growup">
+      <video src="clips/enter-growUp.mp4" poster="clips/enter-growUp.jpg" muted loop playsinline preload="none" aria-label="growUp enter preview"></video>
+      <h3>growUp</h3>
+      <p>bar charts and columns</p>
+      <code>&quot;in&quot;: &quot;growUp&quot;</code>
+      <div class="intents"><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="tech" data-name="slidedown">
+      <video src="clips/enter-slideDown.mp4" poster="clips/enter-slideDown.jpg" muted loop playsinline preload="none" aria-label="slideDown enter preview"></video>
+      <h3>slideDown</h3>
+      <p>notifications and banners from the top</p>
+      <code>&quot;in&quot;: &quot;slideDown&quot;</code>
+      <div class="intents"><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="tech" data-name="growleft">
+      <video src="clips/enter-growLeft.mp4" poster="clips/enter-growLeft.jpg" muted loop playsinline preload="none" aria-label="growLeft enter preview"></video>
+      <h3>growLeft</h3>
+      <p>bars that fill from the right</p>
+      <code>&quot;in&quot;: &quot;growLeft&quot;</code>
+      <div class="intents"><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="calm tech" data-name="growdown">
+      <video src="clips/enter-growDown.mp4" poster="clips/enter-growDown.jpg" muted loop playsinline preload="none" aria-label="growDown enter preview"></video>
+      <h3>growDown</h3>
+      <p>vertical lines and dividers</p>
+      <code>&quot;in&quot;: &quot;growDown&quot;</code>
+      <div class="intents"><span>calm</span><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="tech" data-name="wipeleft">
+      <video src="clips/enter-wipeLeft.mp4" poster="clips/enter-wipeLeft.jpg" muted loop playsinline preload="none" aria-label="wipeLeft enter preview"></video>
+      <h3>wipeLeft</h3>
+      <p>a reveal moving against the reading direction</p>
+      <code>&quot;in&quot;: &quot;wipeLeft&quot;</code>
+      <div class="intents"><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="reveal" data-name="wipedown">
+      <video src="clips/enter-wipeDown.mp4" poster="clips/enter-wipeDown.jpg" muted loop playsinline preload="none" aria-label="wipeDown enter preview"></video>
+      <h3>wipeDown</h3>
+      <p>curtain-like reveals from the top</p>
+      <code>&quot;in&quot;: &quot;wipeDown&quot;</code>
+      <div class="intents"><span>reveal</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="reveal" data-name="unfold">
+      <video src="clips/enter-unfold.mp4" poster="clips/enter-unfold.jpg" muted loop playsinline preload="none" aria-label="unfold enter preview"></video>
+      <h3>unfold</h3>
+      <p>cards and panels opening like paper</p>
+      <code>&quot;in&quot;: &quot;unfold&quot;</code>
+      <div class="intents"><span>reveal</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="reveal" data-name="iris">
+      <video src="clips/enter-iris.mp4" poster="clips/enter-iris.jpg" muted loop playsinline preload="none" aria-label="iris enter preview"></video>
+      <h3>iris</h3>
+      <p>a circular reveal of a photo or product</p>
+      <code>&quot;in&quot;: &quot;iris&quot;</code>
+      <div class="intents"><span>reveal</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="reveal emphasis" data-name="flip">
+      <video src="clips/enter-flip.mp4" poster="clips/enter-flip.jpg" muted loop playsinline preload="none" aria-label="flip enter preview"></video>
+      <h3>flip</h3>
+      <p>cards turning over, before/after</p>
+      <code>&quot;in&quot;: &quot;flip&quot;</code>
+      <div class="intents"><span>reveal</span><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="emphasis tech" data-name="flipup">
+      <video src="clips/enter-flipUp.mp4" poster="clips/enter-flipUp.jpg" muted loop playsinline preload="none" aria-label="flipUp enter preview"></video>
+      <h3>flipUp</h3>
+      <p>cycling words (ticker), scoreboards</p>
+      <code>&quot;in&quot;: &quot;flipUp&quot;</code>
+      <div class="intents"><span>emphasis</span><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="emphasis" data-name="elastic">
+      <video src="clips/enter-elastic.mp4" poster="clips/enter-elastic.jpg" muted loop playsinline preload="none" aria-label="elastic enter preview"></video>
+      <h3>elastic</h3>
+      <p>buttons and CTAs that bounce into place</p>
+      <code>&quot;in&quot;: &quot;elastic&quot;</code>
+      <div class="intents"><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="emphasis" data-name="swing">
+      <video src="clips/enter-swing.mp4" poster="clips/enter-swing.jpg" muted loop playsinline preload="none" aria-label="swing enter preview"></video>
+      <h3>swing</h3>
+      <p>hanging signs, tags, playful labels</p>
+      <code>&quot;in&quot;: &quot;swing&quot;</code>
+      <div class="intents"><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="hook" data-name="skewin">
+      <video src="clips/enter-skewIn.mp4" poster="clips/enter-skewIn.jpg" muted loop playsinline preload="none" aria-label="skewIn enter preview"></video>
+      <h3>skewIn</h3>
+      <p>fast sporty headlines with direction</p>
+      <code>&quot;in&quot;: &quot;skewIn&quot;</code>
+      <div class="intents"><span>hook</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="hook" data-name="flicker">
+      <video src="clips/enter-flicker.mp4" poster="clips/enter-flicker.jpg" muted loop playsinline preload="none" aria-label="flicker enter preview"></video>
+      <h3>flicker</h3>
+      <p>neon signs, tension, a broken light</p>
+      <code>&quot;in&quot;: &quot;flicker&quot;</code>
+      <div class="intents"><span>hook</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="calm reveal" data-name="focus">
+      <video src="clips/enter-focus.mp4" poster="clips/enter-focus.jpg" muted loop playsinline preload="none" aria-label="focus enter preview"></video>
+      <h3>focus</h3>
+      <p>luxury and cinematic titles coming into focus</p>
+      <code>&quot;in&quot;: &quot;focus&quot;</code>
+      <div class="intents"><span>calm</span><span>reveal</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="reveal" data-name="rise">
+      <video src="clips/enter-rise.mp4" poster="clips/enter-rise.jpg" muted loop playsinline preload="none" aria-label="rise enter preview"></video>
+      <h3>rise <span class="tag">text</span></h3>
+      <p>a headline rising line by line, the classic title move</p>
+      <code>&quot;in&quot;: &quot;rise&quot;</code>
+      <div class="intents"><span>reveal</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="support reveal" data-name="wordsup">
+      <video src="clips/enter-wordsUp.mp4" poster="clips/enter-wordsUp.jpg" muted loop playsinline preload="none" aria-label="wordsUp enter preview"></video>
+      <h3>wordsUp <span class="tag">text</span></h3>
+      <p>a sentence read word by word</p>
+      <code>&quot;in&quot;: &quot;wordsUp&quot;</code>
+      <div class="intents"><span>support</span><span>reveal</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="hook emphasis" data-name="wordspop">
+      <video src="clips/enter-wordsPop.mp4" poster="clips/enter-wordsPop.jpg" muted loop playsinline preload="none" aria-label="wordsPop enter preview"></video>
+      <h3>wordsPop <span class="tag">text</span></h3>
+      <p>energetic slogans, one punchy word at a time</p>
+      <code>&quot;in&quot;: &quot;wordsPop&quot;</code>
+      <div class="intents"><span>hook</span><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="reveal" data-name="letters">
+      <video src="clips/enter-letters.mp4" poster="clips/enter-letters.jpg" muted loop playsinline preload="none" aria-label="letters enter preview"></video>
+      <h3>letters <span class="tag">text</span></h3>
+      <p>short words spelled out, logos</p>
+      <code>&quot;in&quot;: &quot;letters&quot;</code>
+      <div class="intents"><span>reveal</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="support calm" data-name="wordsrise">
+      <video src="clips/enter-wordsRise.mp4" poster="clips/enter-wordsRise.jpg" muted loop playsinline preload="none" aria-label="wordsRise enter preview"></video>
+      <h3>wordsRise <span class="tag">text</span></h3>
+      <p>taglines under a logo</p>
+      <code>&quot;in&quot;: &quot;wordsRise&quot;</code>
+      <div class="intents"><span>support</span><span>calm</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="support" data-name="wordsslide">
+      <video src="clips/enter-wordsSlide.mp4" poster="clips/enter-wordsSlide.jpg" muted loop playsinline preload="none" aria-label="wordsSlide enter preview"></video>
+      <h3>wordsSlide <span class="tag">text</span></h3>
+      <p>lists read left to right</p>
+      <code>&quot;in&quot;: &quot;wordsSlide&quot;</code>
+      <div class="intents"><span>support</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="emphasis" data-name="wordsflip">
+      <video src="clips/enter-wordsFlip.mp4" poster="clips/enter-wordsFlip.jpg" muted loop playsinline preload="none" aria-label="wordsFlip enter preview"></video>
+      <h3>wordsFlip <span class="tag">text</span></h3>
+      <p>a playful headline with rhythm</p>
+      <code>&quot;in&quot;: &quot;wordsFlip&quot;</code>
+      <div class="intents"><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="calm reveal" data-name="lettersblur">
+      <video src="clips/enter-lettersBlur.mp4" poster="clips/enter-lettersBlur.jpg" muted loop playsinline preload="none" aria-label="lettersBlur enter preview"></video>
+      <h3>lettersBlur <span class="tag">text</span></h3>
+      <p>premium short titles, letter by letter from blur</p>
+      <code>&quot;in&quot;: &quot;lettersBlur&quot;</code>
+      <div class="intents"><span>calm</span><span>reveal</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="reveal" data-name="cascade">
+      <video src="clips/enter-cascade.mp4" poster="clips/enter-cascade.jpg" muted loop playsinline preload="none" aria-label="cascade enter preview"></video>
+      <h3>cascade <span class="tag">text</span></h3>
+      <p>a cinematic title falling into place letter by letter</p>
+      <code>&quot;in&quot;: &quot;cascade&quot;</code>
+      <div class="intents"><span>reveal</span></div>
+    </article>
+    <article class="card" data-kind="enter" data-intents="tech" data-name="typewriter">
+      <video src="clips/enter-typewriter.mp4" poster="clips/enter-typewriter.jpg" muted loop playsinline preload="none" aria-label="typewriter enter preview"></video>
+      <h3>typewriter <span class="tag">text</span></h3>
+      <p>prompts, search bars, code, chat</p>
+      <code>&quot;in&quot;: &quot;typewriter&quot;</code>
+      <div class="intents"><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="ambient calm" data-name="float">
+      <video src="clips/loop-float.mp4" poster="clips/loop-float.jpg" muted loop playsinline preload="none" aria-label="float loop preview"></video>
+      <h3>float</h3>
+      <p>a product or card held on screen; gentle up and down</p>
+      <code>&quot;loop&quot;: &quot;float&quot;</code>
+      <div class="intents"><span>ambient</span><span>calm</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="ambient emphasis" data-name="pulse">
+      <video src="clips/loop-pulse.mp4" poster="clips/loop-pulse.jpg" muted loop playsinline preload="none" aria-label="pulse loop preview"></video>
+      <h3>pulse</h3>
+      <p>a CTA or live dot that asks for attention</p>
+      <code>&quot;loop&quot;: &quot;pulse&quot;</code>
+      <div class="intents"><span>ambient</span><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="ambient" data-name="rotate">
+      <video src="clips/loop-rotate.mp4" poster="clips/loop-rotate.jpg" muted loop playsinline preload="none" aria-label="rotate loop preview"></video>
+      <h3>rotate</h3>
+      <p>badges, spinners, records</p>
+      <code>&quot;loop&quot;: &quot;rotate&quot;</code>
+      <div class="intents"><span>ambient</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="ambient calm" data-name="kenburns">
+      <video src="clips/loop-kenburns.mp4" poster="clips/loop-kenburns.jpg" muted loop playsinline preload="none" aria-label="kenburns loop preview"></video>
+      <h3>kenburns</h3>
+      <p>photos that must not look frozen</p>
+      <code>&quot;loop&quot;: &quot;kenburns&quot;</code>
+      <div class="intents"><span>ambient</span><span>calm</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="ambient calm" data-name="drift">
+      <video src="clips/loop-drift.mp4" poster="clips/loop-drift.jpg" muted loop playsinline preload="none" aria-label="drift loop preview"></video>
+      <h3>drift</h3>
+      <p>backgrounds and big ghost words</p>
+      <code>&quot;loop&quot;: &quot;drift&quot;</code>
+      <div class="intents"><span>ambient</span><span>calm</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="emphasis" data-name="shake">
+      <video src="clips/loop-shake.mp4" poster="clips/loop-shake.jpg" muted loop playsinline preload="none" aria-label="shake loop preview"></video>
+      <h3>shake</h3>
+      <p>alarm, error, excitement; seconds at most</p>
+      <code>&quot;loop&quot;: &quot;shake&quot;</code>
+      <div class="intents"><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="ambient calm" data-name="breathe">
+      <video src="clips/loop-breathe.mp4" poster="clips/loop-breathe.jpg" muted loop playsinline preload="none" aria-label="breathe loop preview"></video>
+      <h3>breathe</h3>
+      <p>logos and end cards, a slow scale</p>
+      <code>&quot;loop&quot;: &quot;breathe&quot;</code>
+      <div class="intents"><span>ambient</span><span>calm</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="emphasis" data-name="wiggle">
+      <video src="clips/loop-wiggle.mp4" poster="clips/loop-wiggle.jpg" muted loop playsinline preload="none" aria-label="wiggle loop preview"></video>
+      <h3>wiggle</h3>
+      <p>notification icons, &quot;tap me&quot;</p>
+      <code>&quot;loop&quot;: &quot;wiggle&quot;</code>
+      <div class="intents"><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="ambient" data-name="swing">
+      <video src="clips/loop-swing.mp4" poster="clips/loop-swing.jpg" muted loop playsinline preload="none" aria-label="swing loop preview"></video>
+      <h3>swing</h3>
+      <p>hanging tags and signs</p>
+      <code>&quot;loop&quot;: &quot;swing&quot;</code>
+      <div class="intents"><span>ambient</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="emphasis" data-name="bounce">
+      <video src="clips/loop-bounce.mp4" poster="clips/loop-bounce.jpg" muted loop playsinline preload="none" aria-label="bounce loop preview"></video>
+      <h3>bounce</h3>
+      <p>arrows pointing down, &quot;swipe up&quot;</p>
+      <code>&quot;loop&quot;: &quot;bounce&quot;</code>
+      <div class="intents"><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="ambient" data-name="orbit">
+      <video src="clips/loop-orbit.mp4" poster="clips/loop-orbit.jpg" muted loop playsinline preload="none" aria-label="orbit loop preview"></video>
+      <h3>orbit</h3>
+      <p>small elements circling a product</p>
+      <code>&quot;loop&quot;: &quot;orbit&quot;</code>
+      <div class="intents"><span>ambient</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="emphasis" data-name="heartbeat">
+      <video src="clips/loop-heartbeat.mp4" poster="clips/loop-heartbeat.jpg" muted loop playsinline preload="none" aria-label="heartbeat loop preview"></video>
+      <h3>heartbeat</h3>
+      <p>prices and big numbers that must keep landing</p>
+      <code>&quot;loop&quot;: &quot;heartbeat&quot;</code>
+      <div class="intents"><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="ambient" data-name="flicker">
+      <video src="clips/loop-flicker.mp4" poster="clips/loop-flicker.jpg" muted loop playsinline preload="none" aria-label="flicker loop preview"></video>
+      <h3>flicker</h3>
+      <p>neon signs</p>
+      <code>&quot;loop&quot;: &quot;flicker&quot;</code>
+      <div class="intents"><span>ambient</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="emphasis" data-name="shine">
+      <video src="clips/loop-shine.mp4" poster="clips/loop-shine.jpg" muted loop playsinline preload="none" aria-label="shine loop preview"></video>
+      <h3>shine</h3>
+      <p>the final CTA or a premium logo: a light sweep</p>
+      <code>&quot;loop&quot;: &quot;shine&quot;</code>
+      <div class="intents"><span>emphasis</span></div>
+    </article>
+    <article class="card" data-kind="loop" data-intents="ambient tech" data-name="glitch">
+      <video src="clips/loop-glitch.mp4" poster="clips/loop-glitch.jpg" muted loop playsinline preload="none" aria-label="glitch loop preview"></video>
+      <h3>glitch</h3>
+      <p>tech and gaming end cards</p>
+      <code>&quot;loop&quot;: &quot;glitch&quot;</code>
+      <div class="intents"><span>ambient</span><span>tech</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-hard" data-name="none">
+      <video src="clips/transition-none.mp4" poster="clips/transition-none.jpg" muted loop playsinline preload="none" aria-label="none transition preview"></video>
+      <h3>none</h3>
+      <p>a straight cut; on the beat it is often the best transition</p>
+      <code>&quot;transition&quot;: &quot;none&quot;</code>
+      <div class="intents"><span>cut-hard</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="fade">
+      <video src="clips/transition-fade.mp4" poster="clips/transition-fade.jpg" muted loop playsinline preload="none" aria-label="fade transition preview"></video>
+      <h3>fade</h3>
+      <p>crossfade between calm scenes</p>
+      <code>&quot;transition&quot;: &quot;fade&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="slide">
+      <video src="clips/transition-slide.mp4" poster="clips/transition-slide.jpg" muted loop playsinline preload="none" aria-label="slide transition preview"></video>
+      <h3>slide</h3>
+      <p>next item in a sequence</p>
+      <code>&quot;transition&quot;: &quot;slide&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="slideup">
+      <video src="clips/transition-slideUp.mp4" poster="clips/transition-slideUp.jpg" muted loop playsinline preload="none" aria-label="slideUp transition preview"></video>
+      <h3>slideUp</h3>
+      <p>scrolling feeds and lists</p>
+      <code>&quot;transition&quot;: &quot;slideUp&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="slidedown">
+      <video src="clips/transition-slideDown.mp4" poster="clips/transition-slideDown.jpg" muted loop playsinline preload="none" aria-label="slideDown transition preview"></video>
+      <h3>slideDown</h3>
+      <p>going back, or a drop-down reveal</p>
+      <code>&quot;transition&quot;: &quot;slideDown&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="push">
+      <video src="clips/transition-push.mp4" poster="clips/transition-push.jpg" muted loop playsinline preload="none" aria-label="push transition preview"></video>
+      <h3>push</h3>
+      <p>the new scene pushes the old one out: steps, chapters</p>
+      <code>&quot;transition&quot;: &quot;push&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="pushup">
+      <video src="clips/transition-pushUp.mp4" poster="clips/transition-pushUp.jpg" muted loop playsinline preload="none" aria-label="pushUp transition preview"></video>
+      <h3>pushUp</h3>
+      <p>vertical storytelling, social feeds</p>
+      <code>&quot;transition&quot;: &quot;pushUp&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-hard" data-name="whip">
+      <video src="clips/transition-whip.mp4" poster="clips/transition-whip.jpg" muted loop playsinline preload="none" aria-label="whip transition preview"></video>
+      <h3>whip</h3>
+      <p>a fast whip pan between high-energy scenes</p>
+      <code>&quot;transition&quot;: &quot;whip&quot;</code>
+      <div class="intents"><span>cut-hard</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-hard" data-name="zoom">
+      <video src="clips/transition-zoom.mp4" poster="clips/transition-zoom.jpg" muted loop playsinline preload="none" aria-label="zoom transition preview"></video>
+      <h3>zoom</h3>
+      <p>diving into a detail</p>
+      <code>&quot;transition&quot;: &quot;zoom&quot;</code>
+      <div class="intents"><span>cut-hard</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-hard" data-name="zoomin">
+      <video src="clips/transition-zoomIn.mp4" poster="clips/transition-zoomIn.jpg" muted loop playsinline preload="none" aria-label="zoomIn transition preview"></video>
+      <h3>zoomIn</h3>
+      <p>punching into the next scene</p>
+      <code>&quot;transition&quot;: &quot;zoomIn&quot;</code>
+      <div class="intents"><span>cut-hard</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="wipe">
+      <video src="clips/transition-wipe.mp4" poster="clips/transition-wipe.jpg" muted loop playsinline preload="none" aria-label="wipe transition preview"></video>
+      <h3>wipe</h3>
+      <p>a graphic, editorial cut</p>
+      <code>&quot;transition&quot;: &quot;wipe&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="wipeleft">
+      <video src="clips/transition-wipeLeft.mp4" poster="clips/transition-wipeLeft.jpg" muted loop playsinline preload="none" aria-label="wipeLeft transition preview"></video>
+      <h3>wipeLeft</h3>
+      <p>a graphic cut against the reading direction</p>
+      <code>&quot;transition&quot;: &quot;wipeLeft&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="wipeup">
+      <video src="clips/transition-wipeUp.mp4" poster="clips/transition-wipeUp.jpg" muted loop playsinline preload="none" aria-label="wipeUp transition preview"></video>
+      <h3>wipeUp</h3>
+      <p>a reveal from below, chapter change</p>
+      <code>&quot;transition&quot;: &quot;wipeUp&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="wipedown">
+      <video src="clips/transition-wipeDown.mp4" poster="clips/transition-wipeDown.jpg" muted loop playsinline preload="none" aria-label="wipeDown transition preview"></video>
+      <h3>wipeDown</h3>
+      <p>a curtain from the top</p>
+      <code>&quot;transition&quot;: &quot;wipeDown&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-hard" data-name="barn">
+      <video src="clips/transition-barn.mp4" poster="clips/transition-barn.jpg" muted loop playsinline preload="none" aria-label="barn transition preview"></video>
+      <h3>barn</h3>
+      <p>doors opening on a reveal (product, offer)</p>
+      <code>&quot;transition&quot;: &quot;barn&quot;</code>
+      <div class="intents"><span>cut-hard</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="blur">
+      <video src="clips/transition-blur.mp4" poster="clips/transition-blur.jpg" muted loop playsinline preload="none" aria-label="blur transition preview"></video>
+      <h3>blur</h3>
+      <p>dreamy, premium, from memory to now</p>
+      <code>&quot;transition&quot;: &quot;blur&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-hard" data-name="circle">
+      <video src="clips/transition-circle.mp4" poster="clips/transition-circle.jpg" muted loop playsinline preload="none" aria-label="circle transition preview"></video>
+      <h3>circle</h3>
+      <p>a circle takeover into the end card</p>
+      <code>&quot;transition&quot;: &quot;circle&quot;</code>
+      <div class="intents"><span>cut-hard</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-soft" data-name="fadeblack">
+      <video src="clips/transition-fadeBlack.mp4" poster="clips/transition-fadeBlack.jpg" muted loop playsinline preload="none" aria-label="fadeBlack transition preview"></video>
+      <h3>fadeBlack</h3>
+      <p>the end of a chapter, a slow luxury cut</p>
+      <code>&quot;transition&quot;: &quot;fadeBlack&quot;</code>
+      <div class="intents"><span>cut-soft</span></div>
+    </article>
+    <article class="card" data-kind="transition" data-intents="cut-hard" data-name="flash">
+      <video src="clips/transition-flash.mp4" poster="clips/transition-flash.jpg" muted loop playsinline preload="none" aria-label="flash transition preview"></video>
+      <h3>flash</h3>
+      <p>an impact cut on a drop or a price</p>
+      <code>&quot;transition&quot;: &quot;flash&quot;</code>
+      <div class="intents"><span>cut-hard</span></div>
+    </article>
+  </main>
+  <p class="empty" hidden>No effect matches.</p>
+</div>
+<script>
+  const state = { kind: 'all', intent: 'all', q: '' };
+  const cards = [...document.querySelectorAll('.card')];
+  function apply() {
+    let shown = 0;
+    for (const c of cards) {
+      const ok = (state.kind === 'all' || c.dataset.kind === state.kind) && (state.intent === 'all' || c.dataset.intents.split(' ').includes(state.intent)) && c.dataset.name.includes(state.q);
+      c.hidden = !ok; if (ok) shown++;
+    }
+    document.querySelector('.empty').hidden = shown > 0;
+  }
+  for (const [attr, key] of [['data-kind', 'kind'], ['data-intent', 'intent']]) {
+    const btns = document.querySelectorAll('.row button[' + attr + ']');
+    btns.forEach((b) => b.addEventListener('click', () => { state[key] = b.getAttribute(attr); btns.forEach((x) => x.setAttribute('aria-pressed', x === b)); apply(); }));
+  }
+  document.querySelector('input[type=search]').addEventListener('input', (e) => { state.q = e.target.value.trim().toLowerCase(); apply(); });
+  // play clips only while they are on screen
+  const io = new IntersectionObserver((entries) => entries.forEach((en) => { const v = en.target; if (en.isIntersecting) { v.preload = 'auto'; v.play().catch(() => {}); } else v.pause(); }), { rootMargin: '200px' });
+  document.querySelectorAll('video').forEach((v) => io.observe(v));
+</script>
+</body>
+</html>

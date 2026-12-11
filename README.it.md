@@ -75,15 +75,17 @@ Lo skill di Lampo (Claude Code, Gemini CLI, o `lampo_guide` con `topic` per gli 
 | Anteprima per l'agente | `lampo_preview`: un'immagine con i fotogrammi chiave in ~1s | Render o browser |
 | Licenza | Apache 2.0 | HyperFrames Apache 2.0 · Remotion a pagamento oltre 3 persone |
 
-### Benchmark (stesso spot da 10,9 s, 1080×1920, 30 fps, macchina con 2 core)
+### Benchmark (stesso spot da 10,9 s, 1080×1920, 30 fps, mediana di 3 prove)
 
 | Metodo | Tempo | |
 |---|---|---|
-| Metodo browser (Chrome headless + screenshot + ffmpeg, la pipeline di Remotion/HyperFrames) | **53,4 s** | |
-| Lampo, qualità standard | **13,7 s** | ~3,9× più veloce |
-| Lampo, qualità draft (540×960, per iterare) | **3,0 s** | ~18× più veloce |
+| Metodo browser (Chrome 157 headless + screenshot + ffmpeg, 4 tab: la pipeline di Remotion/HyperFrames) | **46,5 s** | |
+| Lampo, qualità standard | **6,3 s** | ~7× più veloce |
+| Lampo, qualità draft (540×960, per iterare) | **1,5 s** | ~30× più veloce |
 
-Note oneste: il confronto usa la stessa pipeline di base di quei tool, non i tool stessi (`bench/browser-baseline.js`, puoi rifarlo tu). Lampo fa anche più lavoro (transizioni tra scene, contatore, typewriter). Su un PC con più core il distacco cresce, perché i worker scalano coi core.
+Macchina: VM cloud con 4 core Intel Xeon a 2,30 GHz, Linux, Node 22.23, dicembre 2026. Su una macchina con 2 core era 53,4 s contro 13,7 s (~3,9×): il distacco cresce coi core. Comando: `CHROME=/percorso/chrome node bench/browser-baseline.js` e `node cli/lampo.js render examples/it/pizzeria.json`.
+
+Note oneste: il confronto usa la stessa pipeline di base di quei tool, non i tool stessi (niente bundling, cache o Lambda di Remotion). Lampo fa anche più lavoro (transizioni tra scene, contatore, typewriter).
 
 La spec dello spot è 2,3 KB di JSON. La versione HTML/CSS equivalente (senza transizioni e senza contatore) è 3,9 KB: meno token, meno cose da sbagliare.
 
@@ -182,16 +184,23 @@ bench/         benchmark contro il metodo browser
 test/smoke.js  test con ogni effetto, transizione, immagine e audio
 ```
 
-## Limiti attuali (v0.1)
-- Niente HTML/CSS arbitrario: è il prezzo della velocità. Per scene particolari serve un nuovo tipo di layer.
-- Niente sottotitoli automatici da audio, per ora.
-- Il render distribuito su più macchine (tipo Remotion Lambda) non c'è: scala sui core di una macchina.
+## Limiti (dove Lampo perde)
+- Niente HTML/CSS/React arbitrario: solo quello che descrive lo spec.
+- Niente 3D: camera e parallasse sono 2.5D (layer su piani di profondità).
+- Testo testato solo su alfabeti latini; destra-sinistra (arabo, ebraico) non testato, il CJK richiede un font con quei glifi.
+- I font vengono dalla macchina se non li registri con `"fonts"`: per un output identico ovunque, includi i font del brand.
+- Una sola macchina: niente render distribuito (Remotion ha Lambda). Video fino a 10 minuti.
+- Output MP4 H.264 (BT.709): niente canale alfa (ProRes/WebM) né sequenze di immagini, per ora.
+- L'audio è posizionamento, dissolvenze ed effetti sintetizzati, non un mixer.
+
+Effetti con "quando usarlo" e intento: `lampo effects --intent hook` e la [galleria degli effetti](https://bossartemii.github.io/lampo/effects/). Schema JSON per l'autocompletamento: [`docs/schema/lampo.schema.json`](docs/schema/lampo.schema.json).
 
 ## Roadmap
 1. Sottotitoli automatici da audio con Whisper
-2. Template pronti per settore (ristoranti, barbieri, immobiliari, palestre)
+2. ✅ Pack per settore (12 settori × 3 video), nella skill a pagamento [Lampo Motion Designer](agensi/LISTING.md)
 3. ✅ Lampo Cloud: server per ChatGPT e Claude.ai, API REST, chiavi e crediti ([CLOUD.md](CLOUD.md))
 4. ✅ Playground nel browser: JSON → video
-5. Istanza pubblica di Lampo Cloud già pronta
+5. ✅ Istanza pubblica di Lampo Cloud ([dimaartemi-lampo.hf.space](https://dimaartemi-lampo.hf.space))
+6. Output con canale alfa e render parziale (`--range`)
 
-Licenza Apache 2.0.
+Licenza Apache 2.0. Il binario ffmpeg scaricato da `npm install` (`ffmpeg-static`, con libx264) è **GPL-3.0**: il codice di Lampo resta Apache-2.0, ma se ridistribuisci quel binario (immagine Docker, app) valgono i suoi termini GPL. In alternativa installa ffmpeg di sistema e rimuovi `ffmpeg-static`. I video che renderizzi sono tuoi.

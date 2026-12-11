@@ -1,6 +1,6 @@
 {
   "name": "lampo-video",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Motion graphics from JSON, built for AI agents. Skia engine, no browser, parallel rendering. MCP server + skill for Claude, Gemini and ChatGPT.",
   "main": "index.js",
   "bin": {
@@ -27,9 +27,11 @@
     "preview": "node cli/lampo.js preview examples/coffee.json",
     "render": "node cli/lampo.js render examples/coffee.json",
     "mcp": "node mcp/server.js",
-    "test": "node test/smoke.js && node test/skill.js && node test/cloud.js",
+    "test": "node test/smoke.js && node test/golden.js && node test/skill.js && node test/cloud.js && node scripts/build-schema.js --check",
     "build:web": "node scripts/build-web.js",
     "build:media": "node scripts/build-media.js",
+    "build:gallery": "node scripts/build-gallery.js",
+    "build:schema": "node scripts/build-schema.js",
     "keys": "node cli/keys.js"
   },
   "keywords": [

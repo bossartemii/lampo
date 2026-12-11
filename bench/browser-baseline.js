@@ -96,6 +96,7 @@ async function renderRange(browser, from, to, out) {
   await browser.close();
   fs.writeFileSync(path.join(tmp, 'l.txt'), parts.map((p) => `file '${p.file}'`).join('\n'));
   const out = path.resolve(__dirname, '../out/pizzeria-browser.mp4');
+  fs.mkdirSync(path.dirname(out), { recursive: true });
   await run(['-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'l.txt'), '-c', 'copy', out]);
   const s = (Date.now() - t0) / 1000;
   console.log(JSON.stringify({ method: 'browser (Chrome headless + screenshot)', tabs: TABS, frames, renderSeconds: +s.toFixed(2), speed: +(DUR / s).toFixed(2), file: out }));

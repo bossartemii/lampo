@@ -108,17 +108,21 @@ function splitTiming(fx, opts, count) {
   return { unitDur: dur, stagger, total: dur + stagger * Math.max(0, count - 1) };
 }
 
-function describe() {
+function describe(intent) {
+  const { hint, INTENTS } = require('./hints');
+  const keep = (x) => !intent || (x.intents || []).includes(intent);
   return {
+    intents: INTENTS,
     enter: Object.keys(enter).map((k) => ({
       name: k,
+      ...hint('enter', k),
       defaultDuration: enter[k].duration,
       textOnly: !!enter[k].split,
       splitBy: enter[k].split || null,
-    })),
-    exit: 'Qualsiasi effetto di entrata funziona anche come uscita (out), al contrario.',
-    loop: Object.keys(loop),
-    transitions,
+    })).filter(keep),
+    exit: 'Every enter effect also works as an exit ("out"), played in reverse.',
+    loop: Object.keys(loop).map((k) => ({ name: k, ...hint('loop', k) })).filter(keep),
+    transitions: transitions.map((k) => ({ name: k, ...hint('transitions', k) })).filter(keep),
     camera: require('./cinema').CAMERA_MOVES,
     particles: require('./cinema').PARTICLE_PRESETS,
   };

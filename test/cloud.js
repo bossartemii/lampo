@@ -165,6 +165,14 @@ const MASTER = 'm'.repeat(40);
     assert.match((await local.json()).error, /https:\/\/ URL/);
     const inner = await post('/api/validate', { spec: { scenes: [{ duration: 1, layers: [{ type: 'image', src: 'https://169.254.169.254/x.png' }] }] } }, key);
     assert.match((await inner.json()).error, /private address/);
+    // the server downloads media itself: IP literals, names that resolve inside, and http are refused at connect time
+    const { _media } = require('../mcp/server.js');
+    for (const u of ['https://127.0.0.1/x.png', 'https://[::1]/x', 'https://10.0.0.1/a', 'https://localhost/x.png']) {
+      await assert.rejects(_media.download(u, path.join(os.tmpdir(), 'lampo-dl-test')), /private address/, u);
+    }
+    await assert.rejects(_media.download('http://example.com/x.png', path.join(os.tmpdir(), 'lampo-dl-test')), /https/);
+    const kept = await _media.localizeMedia({ scenes: [{ duration: 1, layers: [{ type: 'image', src: 'data:image/png;base64,AAAA' }] }] });
+    assert.strictEqual(kept.scenes[0].layers[0].src, 'data:image/png;base64,AAAA');
 
     const pay = (id) => { stripe.sessions.get(id).payment_status = 'paid'; stripe.sessions.get(id).status = 'complete'; };
     const sidOf = (u) => /cs_test_\w+/.exec(u)[0];

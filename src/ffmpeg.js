@@ -30,7 +30,10 @@ function encoder({ width, height, fps, out, crf, preset }) {
   const args = [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', String(fps), '-i', 'pipe:0',
-    '-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-pix_fmt', 'yuv420p',
+    // RGB → YUV with the BT.709 matrix and tagged as such: players decode HD video as BT.709,
+    // so an untagged BT.601 conversion shifts every color (oranges turn red, blues turn cyan)
+    '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-pix_fmt', 'yuv420p',
+    '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
     '-movflags', '+faststart', out,
   ];
   const p = spawn(ffmpegPath(), args, { stdio: ['pipe', 'ignore', 'pipe'] });

@@ -1,0 +1,1067 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bossartemii.github.io/lampo/schema/lampo.schema.json",
+  "title": "Lampo spec (engine 0.6.0)",
+  "description": "A Lampo video: scenes of layers with named effects. Reference: https://github.com/bossartemii/lampo/blob/main/src/guide.md",
+  "type": "object",
+  "required": [
+    "scenes"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "type": "string",
+      "enum": [
+        "9:16",
+        "reel",
+        "story",
+        "tiktok",
+        "1:1",
+        "square",
+        "4:5",
+        "post",
+        "16:9",
+        "youtube",
+        "landscape"
+      ],
+      "default": "9:16"
+    },
+    "width": {
+      "type": "number",
+      "description": "pixels (instead of format)"
+    },
+    "height": {
+      "type": "number",
+      "description": "pixels (instead of format)"
+    },
+    "fps": {
+      "type": "number",
+      "description": "frames per second",
+      "minimum": 1,
+      "maximum": 120,
+      "default": 30
+    },
+    "quality": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "standard",
+        "high"
+      ],
+      "default": "standard"
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "font": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "accent": {
+          "type": "string"
+        },
+        "background": {
+          "type": "string"
+        }
+      }
+    },
+    "sfx": {
+      "$ref": "#/$defs/sfx"
+    },
+    "sounds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "at"
+        ],
+        "properties": {
+          "sound": {
+            "$ref": "#/$defs/sound"
+          },
+          "at": {
+            "type": "number",
+            "description": "seconds"
+          },
+          "volume": {
+            "type": "number",
+            "description": "0..1"
+          },
+          "duration": {
+            "type": "number",
+            "description": "seconds"
+          }
+        }
+      }
+    },
+    "motionBlur": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "samples": {
+              "type": "number",
+              "description": ""
+            },
+            "shutter": {
+              "type": "number",
+              "description": ""
+            }
+          }
+        }
+      ]
+    },
+    "look": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grain": {
+          "type": "number",
+          "description": "0..0.2"
+        },
+        "lightLeak": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "intensity": {
+                  "type": "number",
+                  "description": ""
+                },
+                "speed": {
+                  "type": "number",
+                  "description": ""
+                }
+              }
+            }
+          ]
+        },
+        "letterbox": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "letterboxColor": {
+          "type": "string"
+        }
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/scene"
+      }
+    },
+    "layers": {
+      "type": "array",
+      "description": "global layers over the whole video (absolute times)",
+      "items": {
+        "$ref": "#/$defs/layer"
+      }
+    },
+    "version": {},
+    "name": {},
+    "title": {},
+    "description": {},
+    "scale": {},
+    "crf": {},
+    "fonts": {},
+    "audio": {},
+    "vignette": {},
+    "captions": {}
+  },
+  "$defs": {
+    "enterName": {
+      "type": "string",
+      "enum": [
+        "fade",
+        "fadeUp",
+        "fadeDown",
+        "slideLeft",
+        "slideRight",
+        "scaleIn",
+        "popIn",
+        "zoomOut",
+        "blurIn",
+        "drop",
+        "spin",
+        "wipe",
+        "wipeUp",
+        "grow",
+        "stamp",
+        "draw",
+        "glitch",
+        "rush",
+        "slideUp",
+        "growUp",
+        "slideDown",
+        "growLeft",
+        "growDown",
+        "wipeLeft",
+        "wipeDown",
+        "unfold",
+        "iris",
+        "flip",
+        "flipUp",
+        "elastic",
+        "swing",
+        "skewIn",
+        "flicker",
+        "focus",
+        "rise",
+        "wordsUp",
+        "wordsPop",
+        "letters",
+        "wordsRise",
+        "wordsSlide",
+        "wordsFlip",
+        "lettersBlur",
+        "cascade",
+        "typewriter"
+      ],
+      "markdownEnumDescriptions": [
+        "any calm entrance; the safe default for secondary text",
+        "subtitles and supporting lines under a headline",
+        "kickers and labels above a headline",
+        "items in a sequence (next card, next step)",
+        "answers or replies coming from the other side",
+        "buttons, badges, logos: a clean grow from the center",
+        "icons, stickers, small numbers: a playful overshoot",
+        "a big headline that lands from close up",
+        "premium reveals, logos, product names",
+        "a heavy word falling into place",
+        "playful icons or badges; never on long text",
+        "bars, underlines, progress, a horizontal reveal",
+        "charts and blocks revealed from the bottom",
+        "progress bars and lines drawn from the left",
+        "prices, stamps, \"SOLD\", a hard landing with impact",
+        "paths and shapes traced like a pen",
+        "tech, gaming, nightlife; a hook with attitude",
+        "a brand that crashes in at speed",
+        "panels and cards rising from below",
+        "bar charts and columns",
+        "notifications and banners from the top",
+        "bars that fill from the right",
+        "vertical lines and dividers",
+        "a reveal moving against the reading direction",
+        "curtain-like reveals from the top",
+        "cards and panels opening like paper",
+        "a circular reveal of a photo or product",
+        "cards turning over, before/after",
+        "cycling words (ticker), scoreboards",
+        "buttons and CTAs that bounce into place",
+        "hanging signs, tags, playful labels",
+        "fast sporty headlines with direction",
+        "neon signs, tension, a broken light",
+        "luxury and cinematic titles coming into focus",
+        "a headline rising line by line, the classic title move",
+        "a sentence read word by word",
+        "energetic slogans, one punchy word at a time",
+        "short words spelled out, logos",
+        "taglines under a logo",
+        "lists read left to right",
+        "a playful headline with rhythm",
+        "premium short titles, letter by letter from blur",
+        "a cinematic title falling into place letter by letter",
+        "prompts, search bars, code, chat"
+      ]
+    },
+    "loopName": {
+      "type": "string",
+      "enum": [
+        "float",
+        "pulse",
+        "rotate",
+        "kenburns",
+        "drift",
+        "shake",
+        "breathe",
+        "wiggle",
+        "swing",
+        "bounce",
+        "orbit",
+        "heartbeat",
+        "flicker",
+        "shine",
+        "glitch"
+      ],
+      "markdownEnumDescriptions": [
+        "a product or card held on screen; gentle up and down",
+        "a CTA or live dot that asks for attention",
+        "badges, spinners, records",
+        "photos that must not look frozen",
+        "backgrounds and big ghost words",
+        "alarm, error, excitement; seconds at most",
+        "logos and end cards, a slow scale",
+        "notification icons, \"tap me\"",
+        "hanging tags and signs",
+        "arrows pointing down, \"swipe up\"",
+        "small elements circling a product",
+        "prices and big numbers that must keep landing",
+        "neon signs",
+        "the final CTA or a premium logo: a light sweep",
+        "tech and gaming end cards"
+      ]
+    },
+    "transitionName": {
+      "type": "string",
+      "enum": [
+        "none",
+        "fade",
+        "slide",
+        "slideUp",
+        "slideDown",
+        "push",
+        "pushUp",
+        "whip",
+        "zoom",
+        "zoomIn",
+        "wipe",
+        "wipeLeft",
+        "wipeUp",
+        "wipeDown",
+        "barn",
+        "blur",
+        "circle",
+        "fadeBlack",
+        "flash"
+      ],
+      "markdownEnumDescriptions": [
+        "a straight cut; on the beat it is often the best transition",
+        "crossfade between calm scenes",
+        "next item in a sequence",
+        "scrolling feeds and lists",
+        "going back, or a drop-down reveal",
+        "the new scene pushes the old one out: steps, chapters",
+        "vertical storytelling, social feeds",
+        "a fast whip pan between high-energy scenes",
+        "diving into a detail",
+        "punching into the next scene",
+        "a graphic, editorial cut",
+        "a graphic cut against the reading direction",
+        "a reveal from below, chapter change",
+        "a curtain from the top",
+        "doors opening on a reveal (product, offer)",
+        "dreamy, premium, from memory to now",
+        "a circle takeover into the end card",
+        "the end of a chapter, a slow luxury cut",
+        "an impact cut on a drop or a price"
+      ]
+    },
+    "sound": {
+      "type": "string",
+      "enum": [
+        "whoosh",
+        "swoosh",
+        "swipe",
+        "pop",
+        "click",
+        "tick",
+        "impact",
+        "boom",
+        "riser",
+        "ding",
+        "chime",
+        "glitch",
+        "tap",
+        "bubble",
+        "notification",
+        "success",
+        "error",
+        "keyboard",
+        "shutter",
+        "coin",
+        "cash",
+        "toggle",
+        "zap",
+        "laser",
+        "downlifter",
+        "reverse",
+        "air",
+        "flyby",
+        "spin",
+        "whistle",
+        "thud",
+        "punch",
+        "slam",
+        "kick",
+        "snare",
+        "clap",
+        "hihat",
+        "cymbal",
+        "sparkle",
+        "magic",
+        "drop",
+        "heartbeat"
+      ]
+    },
+    "easing": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "linear",
+            "in",
+            "out",
+            "inOut",
+            "apple",
+            "expoOut",
+            "backOut",
+            "elasticOut",
+            "spring",
+            "bounceOut"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "cubic-bezier [x1, y1, x2, y2]"
+        }
+      ]
+    },
+    "effect": {
+      "description": "An effect name, or an object with options. Any enter effect also works as \"out\".",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/enterName"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "effect": {
+              "$ref": "#/$defs/enterName"
+            },
+            "delay": {
+              "type": "number",
+              "description": "seconds after the layer start"
+            },
+            "duration": {
+              "type": "number",
+              "description": "seconds"
+            },
+            "easing": {
+              "$ref": "#/$defs/easing"
+            },
+            "stagger": {
+              "type": "number",
+              "description": "seconds between units (text effects)"
+            }
+          },
+          "required": [
+            "effect"
+          ]
+        },
+        {
+          "const": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "loopFx": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/loopName"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "effect": {
+              "$ref": "#/$defs/loopName"
+            },
+            "amount": {
+              "type": "number",
+              "description": "strength"
+            },
+            "period": {
+              "type": "number",
+              "description": "seconds per cycle"
+            },
+            "delay": {
+              "type": "number",
+              "description": "seconds before it starts"
+            }
+          },
+          "required": [
+            "effect"
+          ]
+        }
+      ]
+    },
+    "sfx": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "const": "auto"
+        },
+        {
+          "$ref": "#/$defs/sound"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sound": {
+              "$ref": "#/$defs/sound"
+            },
+            "at": {
+              "type": "number",
+              "description": "seconds"
+            },
+            "volume": {
+              "type": "number",
+              "description": "0..1"
+            },
+            "pitch": {
+              "type": "number",
+              "description": "semitones"
+            }
+          }
+        }
+      ]
+    },
+    "cameraMove": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "pushIn",
+            "pullOut",
+            "panLeft",
+            "panRight",
+            "tiltUp",
+            "tiltDown",
+            "orbit",
+            "drift",
+            "handheld",
+            "crashZoom",
+            "shake",
+            "dutch"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "move": {
+              "type": "string",
+              "enum": [
+                "pushIn",
+                "pullOut",
+                "panLeft",
+                "panRight",
+                "tiltUp",
+                "tiltDown",
+                "orbit",
+                "drift",
+                "handheld",
+                "crashZoom",
+                "shake",
+                "dutch"
+              ]
+            },
+            "amount": {
+              "type": "number",
+              "description": "strength"
+            },
+            "start": {
+              "type": "number",
+              "description": "seconds"
+            },
+            "duration": {
+              "type": "number",
+              "description": "seconds"
+            },
+            "easing": {
+              "$ref": "#/$defs/easing"
+            }
+          },
+          "required": [
+            "move"
+          ]
+        }
+      ]
+    },
+    "keyframe": {
+      "type": "object",
+      "required": [
+        "t"
+      ],
+      "properties": {
+        "t": {
+          "type": "number",
+          "description": "seconds from the layer start"
+        },
+        "x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^-?[0-9.]+%$"
+            }
+          ],
+          "description": "pixels, or a percentage of the frame/parent (\"50%\")"
+        },
+        "y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^-?[0-9.]+%$"
+            }
+          ],
+          "description": "pixels, or a percentage of the frame/parent (\"50%\")"
+        },
+        "w": {
+          "type": "number",
+          "description": "width"
+        },
+        "h": {
+          "type": "number",
+          "description": "height"
+        },
+        "scale": {
+          "type": "number",
+          "description": ""
+        },
+        "rotate": {
+          "type": "number",
+          "description": "degrees"
+        },
+        "opacity": {
+          "type": "number",
+          "description": "0..1"
+        },
+        "radius": {
+          "type": "number",
+          "description": ""
+        },
+        "skew": {
+          "type": "number",
+          "description": "degrees"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 2
+            }
+          ],
+          "description": "CSS color, or an array of colors for a gradient"
+        },
+        "easing": {
+          "$ref": "#/$defs/easing"
+        }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "description": "A layer. \"type\" is inferred when omitted (text → text, src → image/video, shape/d → path, layers → group).",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "rect",
+            "circle",
+            "image",
+            "video",
+            "counter",
+            "line",
+            "path",
+            "icon",
+            "spinner",
+            "group",
+            "phone",
+            "cursor",
+            "particles"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "description": "text; **word** uses the accent color, \\n breaks a line"
+        },
+        "x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^-?[0-9.]+%$"
+            }
+          ],
+          "description": "pixels, or a percentage of the frame/parent (\"50%\")"
+        },
+        "y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^-?[0-9.]+%$"
+            }
+          ],
+          "description": "pixels, or a percentage of the frame/parent (\"50%\")"
+        },
+        "w": {
+          "type": "number",
+          "description": "width"
+        },
+        "h": {
+          "type": "number",
+          "description": "height"
+        },
+        "r": {
+          "type": "number",
+          "description": "circle radius"
+        },
+        "anchor": {
+          "type": "string",
+          "enum": [
+            "center",
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "top-left",
+            "top-right",
+            "bottom-left",
+            "bottom-right"
+          ]
+        },
+        "start": {
+          "type": "number",
+          "description": "seconds from the scene start"
+        },
+        "end": {
+          "type": "number",
+          "description": "seconds from the scene start"
+        },
+        "in": {
+          "$ref": "#/$defs/effect"
+        },
+        "out": {
+          "$ref": "#/$defs/effect"
+        },
+        "loop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/loopFx"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/loopFx"
+              }
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "keyframes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/keyframe"
+          }
+        },
+        "depth": {
+          "type": "number",
+          "description": "parallax plane: 0 background … 1 subject … 3 foreground",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "opacity": {
+          "type": "number",
+          "description": "0..1"
+        },
+        "scale": {
+          "type": "number",
+          "description": ""
+        },
+        "rotate": {
+          "type": "number",
+          "description": "degrees"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 2
+            }
+          ],
+          "description": "CSS color, or an array of colors for a gradient"
+        },
+        "size": {
+          "type": "number",
+          "description": "font size or icon size"
+        },
+        "weight": {
+          "type": "number",
+          "description": "font weight, 100–900"
+        },
+        "align": {
+          "type": "string",
+          "enum": [
+            "center",
+            "left",
+            "right"
+          ]
+        },
+        "sfx": {
+          "$ref": "#/$defs/sfx"
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "underline",
+            "double-underline",
+            "circle",
+            "arrow",
+            "arrow-curved",
+            "check",
+            "cross",
+            "strike",
+            "bracket",
+            "spark"
+          ]
+        },
+        "icon": {
+          "type": "string",
+          "enum": [
+            "gauge",
+            "check",
+            "check-circle",
+            "home",
+            "tool",
+            "box",
+            "pin",
+            "navigate",
+            "search",
+            "team",
+            "truck",
+            "clock",
+            "star",
+            "heart",
+            "bolt",
+            "phone",
+            "mail",
+            "calendar",
+            "arrow-right",
+            "plus",
+            "sparkle",
+            "euro",
+            "shield",
+            "play",
+            "key"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "description": "icon name, or a label for the layer"
+        },
+        "preset": {
+          "type": "string",
+          "enum": [
+            "sparks",
+            "embers",
+            "confetti",
+            "snow",
+            "dust",
+            "bokeh",
+            "stars",
+            "bubbles",
+            "burst",
+            "sparkBurst"
+          ]
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/layer"
+          }
+        },
+        "id": {},
+        "note": {},
+        "skew": {},
+        "colors": {},
+        "fill": {},
+        "stroke": {},
+        "strokeWidth": {},
+        "radius": {},
+        "shadow": {},
+        "glow": {},
+        "bg": {},
+        "clip": {},
+        "font": {},
+        "italic": {},
+        "lineHeight": {},
+        "letterSpacing": {},
+        "maxWidth": {},
+        "wrap": {},
+        "fit": {},
+        "accent": {},
+        "caret": {},
+        "caretColor": {},
+        "iconColor": {},
+        "iconDraw": {},
+        "iconDrawDuration": {},
+        "iconScale": {},
+        "iconWeight": {},
+        "rgbColors": {},
+        "from": {},
+        "to": {},
+        "decimals": {},
+        "prefix": {},
+        "suffix": {},
+        "locale": {},
+        "grouping": {},
+        "countDelay": {},
+        "countDuration": {},
+        "src": {},
+        "rate": {},
+        "overlay": {},
+        "trim": {},
+        "volume": {},
+        "muted": {},
+        "clipLoop": {},
+        "kenburns": {},
+        "d": {},
+        "viewBox": {},
+        "path": {},
+        "taps": {},
+        "style": {},
+        "rippleColor": {},
+        "track": {},
+        "border": {},
+        "edgeColor": {},
+        "screen": {},
+        "statusBar": {},
+        "statusColor": {},
+        "time": {},
+        "frameColor": {},
+        "count": {},
+        "speed": {},
+        "seed": {},
+        "dur": {},
+        "duration": {}
+      }
+    },
+    "scene": {
+      "type": "object",
+      "required": [
+        "duration"
+      ],
+      "properties": {
+        "duration": {
+          "type": "number",
+          "description": "seconds",
+          "exclusiveMinimum": 0
+        },
+        "background": {
+          "description": "a color, a gradient array, or { \"type\": \"gradient\" | \"glow\" | \"image\" | \"video\", … }"
+        },
+        "backgroundDepth": {
+          "type": "number",
+          "description": "parallax of the background, 0..3"
+        },
+        "camera": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cameraMove"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/cameraMove"
+              }
+            }
+          ]
+        },
+        "transition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/transitionName"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "$ref": "#/$defs/transitionName"
+                },
+                "duration": {
+                  "type": "number",
+                  "description": "seconds"
+                },
+                "color": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/layer"
+          }
+        },
+        "sfx": {
+          "$ref": "#/$defs/sfx"
+        },
+        "name": {},
+        "id": {},
+        "note": {},
+        "vignette": {}
+      }
+    }
+  }
+}

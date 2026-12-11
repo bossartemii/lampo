@@ -227,6 +227,76 @@ async function assertSafeMedia(s) {
   }
 }
 
+// Remote media is downloaded by the server itself, never by the renderer: a size cap, a timeout, at most
+// 4 redirects, https only, and the address checked at connect time on every hop (so a redirect or a DNS
+// answer that changes after the check can't reach the server's own network). The spec then points to the
+// local copy.
+const MEDIA_MAX = Number(process.env.LAMPO_MEDIA_MAX_MB || 40) * 1048576;
+const MEDIA_DIR = path.join(os.tmpdir(), 'lampo-media');
+function safeLookup(host, opts, cb) {
+  require('dns').lookup(host, { all: true }, (err, addrs) => {
+    if (err) return cb(err);
+    if (!addrs.length || addrs.some((a) => privateAddress(a.address))) return cb(Object.assign(new Error(`${host} is a private address`), { code: 'EPRIVATE' }));
+    if (opts && opts.all) cb(null, addrs); else cb(null, addrs[0].address, addrs[0].family);
+  });
+}
+function download(url, file, hops = 0) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    if (u.protocol !== 'https:') return reject(new Error(`media must be https:// (got ${u.protocol})`));
+    // an IP literal never goes through `lookup`, so it is checked here (on every redirect too)
+    const literal = u.hostname.replace(/^\[|\]$/g, '');
+    if (net.isIP(literal) && privateAddress(literal)) return reject(new Error(`${literal} is a private address`));
+    const req = require('https').get(u, { lookup: safeLookup, timeout: 20000, headers: { 'user-agent': 'lampo-cloud' } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        if (hops >= 4) return reject(new Error('too many redirects'));
+        return download(new URL(res.headers.location, u).href, file, hops + 1).then(resolve, reject);
+      }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`HTTP ${res.statusCode}`)); }
+      if (Number(res.headers['content-length']) > MEDIA_MAX) { res.destroy(); return reject(new Error(`over the ${MEDIA_MAX / 1048576} MB media limit`)); }
+      const tmp = `${file}.${process.pid}.part`;
+      const out = fs.createWriteStream(tmp);
+      let n = 0;
+      res.on('data', (c) => { n += c.length; if (n > MEDIA_MAX) { res.destroy(new Error(`over the ${MEDIA_MAX / 1048576} MB media limit`)); } });
+      res.on('error', (e) => { out.destroy(); fs.rmSync(tmp, { force: true }); reject(e); });
+      res.pipe(out).on('finish', () => { fs.renameSync(tmp, file); resolve(file); }).on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('timed out after 20 s')));
+    req.on('error', reject);
+  });
+}
+async function localizeMedia(input) {
+  const obj = JSON.parse(JSON.stringify(specObject(input)));
+  const slots = [];
+  const take = (o, k) => { if (o && typeof o[k] === 'string' && /^https:/i.test(o[k])) slots.push([o, k]); };
+  const walk = (layers) => (Array.isArray(layers) ? layers : []).forEach((L) => { if (L && typeof L === 'object') { take(L, 'src'); walk(L.layers); } });
+  for (const S of Array.isArray(obj.scenes) ? obj.scenes : []) {
+    if (S && S.background && typeof S.background === 'object' && !Array.isArray(S.background)) take(S.background, 'src');
+    walk(S && S.layers);
+  }
+  walk(obj.layers);
+  if (typeof obj.audio === 'string') { obj.audio = { src: obj.audio }; }
+  if (obj.audio && typeof obj.audio === 'object') take(obj.audio, 'src');
+  (Array.isArray(obj.fonts) ? obj.fonts : []).forEach((f) => take(f, 'path'));
+  fs.mkdirSync(MEDIA_DIR, { recursive: true });
+  const done = new Map();
+  for (const [o, k] of slots) {
+    const url = o[k];
+    if (!done.has(url)) {
+      const ext = (path.extname(new URL(url).pathname) || '').toLowerCase().replace(/[^.a-z0-9]/g, '').slice(0, 6);
+      const file = path.join(MEDIA_DIR, crypto.createHash('sha256').update(url).digest('hex').slice(0, 32) + ext);
+      const fresh = fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < 60 * 60e3;
+      if (!fresh) {
+        try { await download(url, file); } catch (e) { throw httpError(400, `Could not fetch ${url.slice(0, 100)}: ${e.message}`); }
+      }
+      done.set(url, file);
+    }
+    o[k] = done.get(url);
+  }
+  return obj;
+}
+
 function fileUrl(name, ttl = 900) {
   if (!PUBLIC_URL) return null;
   const expires = Math.floor(Date.now() / 1000) + ttl;
@@ -274,6 +344,7 @@ async function callTool(name, args = {}, auth = { master: true }) {
     if (httpMode && ['lampo_validate', 'lampo_preview', 'lampo_still', 'lampo_render'].includes(name)) {
       const s = validateCloudSpec(args.spec, baseDir);
       await assertSafeMedia(s);
+      args = { ...args, spec: await localizeMedia(args.spec) };
     }
     switch (name) {
       case 'lampo_guide':
@@ -281,7 +352,7 @@ async function callTool(name, args = {}, auth = { master: true }) {
         return text(guide('spec') + '\n\n## Effect catalog\n' + JSON.stringify({ ...describe(), sounds: SOUND_NAMES }));
       case 'lampo_validate': {
         const s = normalize(toSpec(args.spec), { baseDir });
-        return text({ ok: true, duration: +s.duration.toFixed(2), scenes: s.scenes.length, size: `${s.outWidth}x${s.outHeight}`, frames: s.totalFrames });
+        return text({ ok: true, duration: +s.duration.toFixed(2), scenes: s.scenes.length, size: `${s.outWidth}x${s.outHeight}`, frames: s.totalFrames, ...(s.warnings?.length ? { warnings: s.warnings } : {}) });
       }
       case 'lampo_preview': {
         const file = path.join(os.tmpdir(), `lampo-preview-${process.pid}-${Date.now()}.png`);
@@ -561,6 +632,7 @@ async function renderClean(hash, obj) {
   try {
     const s = validateCloudSpec(obj, process.cwd());
     await assertSafeMedia(s);
+    obj = await localizeMedia(obj);
     fs.mkdirSync(OUT_DIR, { recursive: true });
     const r = await render(toSpec(obj), file, { baseDir: process.cwd(), quality: obj.quality === 'high' ? 'high' : 'standard' });
     delete r.file;
@@ -866,4 +938,4 @@ if (require.main === module) {
   else startStdio();
 }
 
-module.exports = { handle, callTool, TOOLS, startStdio, startHttp };
+module.exports = { handle, callTool, TOOLS, startStdio, startHttp, _media: { download, localizeMedia } };

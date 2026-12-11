@@ -11,7 +11,8 @@ const HELP = `Lampo — fast videos from JSON, no browser
   lampo still   <spec.json> <seconds> [-o f.png]   one full-resolution frame
   lampo validate <spec.json>                       check a spec
   lampo captions <spec.json> [-o output.json] [--audio file] [--model model.bin]
-  lampo effects                                    list effects and transitions
+  lampo effects [--intent hook]                    effects, loops, transitions with when to use them
+                                                   intents: hook reveal emphasis support tech calm exit ambient cut-soft cut-hard
   lampo guide [topic]                              reference: spec | routes | styles | blueprints | motion | review | all
   lampo init [name]                                create a starter spec
   lampo mcp [--http 3333]                          start the MCP server
@@ -100,6 +101,7 @@ function bar(p) {
       const { text, baseDir } = readSpec(a1);
       const s = lampo.validate(text, { baseDir });
       console.log(`✓ valid: ${s.scenes.length} scenes, ${s.duration.toFixed(2)}s, ${s.outWidth}x${s.outHeight}`);
+      for (const w of s.warnings || []) console.log(`⚠ ${w}`);
       break;
     }
     case 'version': case '--version': case '-v': {
@@ -109,9 +111,13 @@ function bar(p) {
       console.log(`lampo ${require('../package.json').version} · canvas ok · ffmpeg ${ff === 'ffmpeg' ? 'system' : 'bundled'}`);
       break;
     }
-    case 'effects':
-      console.log(JSON.stringify(lampo.effects(), null, 2));
+    case 'effects': {
+      const intent = arg(['--intent', '-i']);
+      const { INTENTS } = require('../src/hints');
+      if (intent && !INTENTS.includes(intent)) { console.error(`intent "${intent}" does not exist. Intents: ${INTENTS.join(', ')}`); process.exit(1); }
+      console.log(JSON.stringify(require('../src/effects').describe(intent), null, 2));
       break;
+    }
     case 'guide':
       console.log(require('../src/guide').guide(a1 || 'spec'));
       break;

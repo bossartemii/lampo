@@ -9,7 +9,7 @@ Works as a **Claude Code plugin**, a **Gemini CLI extension**, an **MCP server**
 
 [![GitHub stars](https://img.shields.io/github/stars/bossartemii/lampo?style=social)](https://github.com/bossartemii/lampo/stargazers) &nbsp; [![License](https://img.shields.io/badge/license-Apache%202.0-black)](LICENSE)
 
-[Website](https://bossartemii.github.io/lampo/) · [**Playground**](https://bossartemii.github.io/lampo/playground/) · [Gallery](#gallery) · [Quick start](#quick-start) · [Why it's fast](#why-its-fast) · [Spec reference](src/guide.md) · [Examples](examples/) · [Italiano](README.it.md)
+[Website](https://bossartemii.github.io/lampo/) · [**Playground**](https://bossartemii.github.io/lampo/playground/) · [**Effects**](https://bossartemii.github.io/lampo/effects/) · [Gallery](#gallery) · [Quick start](#quick-start) · [Why it's fast](#why-its-fast) · [Spec reference](src/guide.md) · [Examples](examples/) · [Italiano](README.it.md)
 
 <img src="media/showreel.gif" height="420" alt="17-second showreel made with Lampo: kinetic type, a dot morphing into the logo, a counter, a word cycle and a clicked CTA"> &nbsp; <img src="media/coffee.gif" height="420" alt="9:16 coffee shop ad made with Lampo">
 
@@ -24,6 +24,8 @@ Works as a **Claude Code plugin**, a **Gemini CLI extension**, an **MCP server**
 Today an AI agent that makes a video writes hundreds of lines of HTML, CSS and GSAP (HyperFrames) or React (Remotion), then a headless Chrome takes a screenshot of every frame. It works, but it's slow, and agents break animations, timing and layout all the time.
 
 Lampo flips it around. The agent writes a short JSON spec with **named effects** (`"in": "rise"`, `"transition": "zoom"`). All the motion design lives in a tested engine that draws frames directly with **Skia** (the graphics library inside Chrome, without Chrome), splits the video across CPU cores and encodes in parallel.
+
+**What it is not:** not a browser renderer (no HTML, CSS or React in the spec), not a video editor with a timeline UI, not a generative AI video model. It renders motion graphics you describe, deterministically, on a CPU.
 
 ```json
 {
@@ -98,15 +100,22 @@ The Lampo skill (Claude Code, Gemini CLI, or `lampo_guide` topics for any MCP cl
 
 ## Why it's fast
 
-**Render speed.** Same 10.9 s ad, 1080×1920 @ 30 fps, on a 2-core machine:
+**Render speed.** The same 10.9 s ad (1080×1920, 30 fps, [`examples/it/pizzeria.json`](examples/it/pizzeria.json)) made two ways, median of 3 runs:
 
 | Pipeline | Time | |
 |---|---|---|
-| Browser method — headless Chrome + per-frame screenshot + ffmpeg (the pipeline behind Remotion and HyperFrames) | **53.4 s** | |
-| Lampo, `standard` quality | **13.7 s** | ~3.9× faster |
-| Lampo, `draft` quality (540×960, for iterating) | **3.0 s** | ~18× faster |
+| Browser method: headless Chrome 157 + per-frame screenshot + ffmpeg, 4 tabs (the pipeline behind Remotion and HyperFrames) | **46.5 s** | |
+| Lampo, `standard` quality | **6.3 s** | ~7× faster |
+| Lampo, `draft` quality (540×960, for iterating) | **1.5 s** | ~30× faster |
 
-The comparison reproduces the underlying browser pipeline, not those tools themselves — run it yourself with [`bench/browser-baseline.js`](bench/browser-baseline.js). Lampo does more work in that test (scene transitions, counter, typewriter). More cores = bigger gap, because chunks render in parallel.
+Machine: 4-core Intel Xeon @ 2.30 GHz (cloud VM), Linux, Node 22.23, December 2026. An earlier run on a 2-core machine gave 53.4 s vs 13.7 s (~3.9×): the gap grows with cores because Lampo renders chunks in parallel. Reproduce:
+
+```bash
+CHROME=/path/to/chrome node bench/browser-baseline.js     # needs puppeteer (or PUPPETEER=puppeteer-core)
+node cli/lampo.js render examples/it/pizzeria.json         # prints "rendered in …s"
+```
+
+What this does and doesn't measure: the baseline reproduces the browser pipeline with an equivalent HTML/CSS/JS page, it is not Remotion or HyperFrames themselves (their own bundling, caching and Lambda rendering are not included). Lampo does more work in that test (scene transitions, a counter, a typewriter).
 
 **Agent speed** — the part that matters most:
 
@@ -123,6 +132,16 @@ The comparison reproduces the underlying browser pipeline, not those tools thems
 | License | Apache 2.0 | Apache 2.0 | Paid company license above 3 people |
 | Arbitrary HTML/CSS | ✗ (the price of speed) | ✓ | ✓ (JSX) |
 | Distributed cloud rendering | Single machine (for now) | Single machine | ✓ Lambda |
+
+### Limits (where Lampo loses)
+
+- **No arbitrary HTML/CSS/React.** Only what the spec describes: layers, effects, keyframes. A custom layout that isn't a group of layers needs an image.
+- **No 3D.** Camera moves and parallax are 2.5D (layers on depth planes), not a 3D scene.
+- **Text layout is tested on Latin scripts only.** Right-to-left (Arabic, Hebrew) and complex scripts are untested, and CJK needs a font with those glyphs.
+- **Fonts come from the machine** unless you register them with `"fonts"`: the same spec can look different on two machines. Ship brand fonts with the spec for identical output.
+- **Single machine.** No distributed rendering (Remotion has Lambda). Videos up to 10 minutes.
+- **Output is H.264 MP4 (BT.709, yuv420p)**: no alpha channel (ProRes/WebM), no image-sequence export yet.
+- **Audio** is placement and fades plus synthesized effects, not a mixer (no EQ, ducking or keyframed volume).
 
 ## Quick start
 
@@ -190,11 +209,14 @@ Free renders carry the Lampo watermark; the clean video is a one-time **Stripe**
 - **Motion design**: shapes that **morph** (dot → line → pill → app icon → full screen) with keyframed size, radius and color, circle takeovers, an **iris transition**, **RGB glitch** text, **25 line icons** (also inline with text), a loading **spinner**, `rush` speed-blur entrances
 - **App & website demos**: an iPhone mockup whose screen you lay out in real iPhone points, groups for cards/buttons/screens, a **touch cursor** that glides and taps with ripples, **keyframes** for camera moves and button presses, **hand-drawn paths** that draw themselves (underline, circle, arrow, check, any SVG), and a **stamp** effect
 - **44 enter/exit effects** incl. `glitch`, `rush`, `stamp`, `draw`, `iris`, `flip`, `elastic`, `swing`, `skewIn`, `flicker`, `focus`, `unfold`, `rise` (keynote-style line masks), `wordsRise`, `wordsUp`, `letters`, `lettersBlur`, `cascade`, `typewriter`, `blurIn`, `zoomOut`, `popIn`, `grow`
-- **14 loops** float, pulse, rotate, kenburns, drift, shake, breathe, wiggle, swing, bounce, orbit, heartbeat, flicker, glitch · **9 easings** + cubic-bezier
+- **15 loops** float, pulse, rotate, kenburns, drift, shake, breathe, wiggle, swing, bounce, orbit, heartbeat, flicker, shine, glitch · **9 easings** + cubic-bezier
 - **19 transitions** fade, slide, slideUp, slideDown, push, pushUp, whip, zoom, zoomIn, wipe, wipeLeft, wipeUp, wipeDown, barn, blur, circle (iris), fadeBlack, flash, none
 - **Backgrounds** solid, animated gradient, `glow` (soft drifting light), image with Ken Burns, **b-roll video**
 - **Sound effects** synthesized by Lampo and synced to the animations automatically (`"sfx": true`): 42 sounds (whoosh, flyby, riser, reverse, pop, tap, keyboard, success, cash, shutter, impact, slam, drop, kick, snare, magic, sparkle…) — no audio files, no licensing
 - **Audio** with fades · **custom fonts** · **global layers** (logo, watermark) · vignette
+
+- **Made for agents to pick well**: every effect, loop and transition says when to use it and which intent it serves (hook, reveal, emphasis, support, tech, calm, exit, ambient, cut-soft, cut-hard): `lampo effects --intent hook`, or browse the **[effect gallery](https://bossartemii.github.io/lampo/effects/)**, rendered by Lampo itself
+- **A checked format**: [JSON Schema](docs/schema/lampo.schema.json) generated from the engine (add `"$schema": "https://bossartemii.github.io/lampo/schema/lampo.schema.json"` for autocompletion in VS Code and JetBrains), and `lampo validate` errors with a fix: `effect "rize" does not exist … Did you mean "rise"?`, plus warnings for keys the engine would ignore (`"siz"` → `"size"`)
 
 Full reference: [`src/guide.md`](src/guide.md) · Examples: [`examples/`](examples/) (Italian ones in [`examples/it/`](examples/it/))
 
@@ -207,10 +229,12 @@ Full reference: [`src/guide.md`](src/guide.md) · Examples: [`examples/`](exampl
 - [x] Motion-design skill: routes, styles, blueprints, review loop
 - [x] 42 synthesized sounds
 - [ ] Auto-captions from audio (Whisper)
-- [ ] Template packs per industry (restaurants, real estate, gyms, SaaS)
+- [x] Industry packs (12 verticals × 3 finished videos), in the paid [Lampo Motion Designer](agensi/LISTING.md) skill
 - [x] **Lampo Cloud** server — MCP over HTTPS for ChatGPT and Claude.ai, REST API, keys and credits, one-file deploy ([CLOUD.md](CLOUD.md))
 - [x] **Playground** — JSON in, video out, in the browser
-- [ ] Public hosted Lampo Cloud instance
+- [x] Public hosted Lampo Cloud instance ([dimaartemi-lampo.hf.space](https://dimaartemi-lampo.hf.space))
+- [ ] Alpha output (ProRes 4444 / WebM VP9) and image sequences
+- [ ] Partial re-render (`--range`) for long videos
 
 ## Support the project
 
@@ -223,7 +247,10 @@ Lampo is free and open source. If it saves you time:
 ## Development
 
 ```bash
-npm test                          # smoke test: every effect, transition, sound, image, audio + every skill snippet
+npm test                          # every effect, transition and sound · golden frames · skill snippets · cloud · schema up to date
+node test/golden.js --update      # accept an intended visual change as the new golden frames
+node scripts/build-gallery.js     # rebuild the effect gallery (docs/effects) after adding an effect
+node scripts/build-schema.js      # regenerate docs/schema/lampo.schema.json
 node scripts/build-media.js       # rebuild the README GIFs and the website videos from the specs
 node scripts/build-web.js         # rebuild the playground (engine bundle + examples) in docs/playground
 node bench/browser-baseline.js    # benchmark vs the browser pipeline (needs puppeteer)
@@ -239,8 +266,10 @@ cli/          command line
 skills/lampo/ SKILL.md + references/ (routes, styles, blueprints, motion rules, review) for Claude Code and Gemini CLI
 ```
 
-Contributions welcome — new effects live in [`src/effects.js`](src/effects.js) and are a few lines each.
+Contributions welcome: read [CONTRIBUTING.md](CONTRIBUTING.md). New effects live in [`src/effects.js`](src/effects.js) and are a few lines each; each one needs a "when to use it" line in [`src/hints.js`](src/hints.js) (the tests check it) and a gallery rebuild. Security issues: [SECURITY.md](SECURITY.md).
 
 ## License
 
 [Apache 2.0](LICENSE) © Dimitri Artemii
+
+Lampo runs ffmpeg as a separate program. The binary that `npm install` downloads (`ffmpeg-static`, built with libx264) is **GPL-3.0**: Lampo's own code stays Apache-2.0, but if you redistribute that binary (in a Docker image, an app bundle, a server image) its GPL terms apply to it. To avoid shipping it, install ffmpeg yourself and remove `ffmpeg-static`: Lampo uses the system `ffmpeg` when the bundled one is missing. Videos you render are yours, with no license attached.

@@ -665,7 +665,7 @@ const HERO_CONTENT = ['type', 'text', 'src', 'd', 'shape', 'name', 'icon'];
 // the resting geometry of a layer at its local time (keyframes included, enter/exit effects not)
 function heroProps(L, lt, frame) {
   const res = (prop, v) => (prop === 'x' ? resolvePos(v, frame.w, frame.w / 2) : prop === 'y' ? resolvePos(v, frame.h, frame.h / 2) : v);
-  const o = { x: res('x', L.x), y: res('y', L.y), scale: L.scale ?? 1, rotate: L.rotate ?? 0, opacity: L.opacity ?? 1, w: L.w, h: L.h, r: L.r, radius: L.radius, size: L.size, color: L.color, fill: L.fill };
+  const o = { x: res('x', L.x), y: res('y', L.y), scale: L.scale ?? 1, rotate: L.rotate ?? 0, opacity: L.opacity ?? 1, w: L.w, h: L.h, r: L.r, radius: L.radius ?? (L.type === 'rect' || L.type === 'image' || L.type === 'video' ? 0 : undefined), size: L.size, color: L.color, fill: L.fill };
   if (L.keyframes && L.keyframes.length) {
     const kv = shapes.keyframeValues(L.keyframes, lt, res);
     for (const k of ['x', 'y', 'w', 'h', 'r', 'radius', 'size', 'color']) if (kv[k] != null) o[k] = kv[k];

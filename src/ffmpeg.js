@@ -25,6 +25,21 @@ function run(args) {
   });
 }
 
+// integrated loudness (LUFS) and true peak of a file's audio, or null when it can't be measured
+function loudness(file) {
+  return new Promise((resolve) => {
+    const p = spawn(ffmpegPath(), ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-af', 'loudnorm=print_format=json', '-f', 'null', '-'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    p.stderr.on('data', (d) => (err += d));
+    p.on('error', () => resolve(null));
+    p.on('close', () => {
+      const m = /\{[^{}]*"input_i"[^{}]*\}/.exec(err);
+      if (!m) return resolve(null);
+      try { const j = JSON.parse(m[0]); resolve({ i: parseFloat(j.input_i), tp: parseFloat(j.input_tp) }); } catch { resolve(null); }
+    });
+  });
+}
+
 // ffmpeg process that receives raw RGBA frames on stdin
 function encoder({ width, height, fps, out, crf, preset }) {
   const args = [
@@ -55,4 +70,4 @@ function encoder({ width, height, fps, out, crf, preset }) {
   return { write, end };
 }
 
-module.exports = { ffmpegPath, run, encoder };
+module.exports = { ffmpegPath, run, encoder, loudness };

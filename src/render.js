@@ -6,7 +6,7 @@ const { Worker } = require('worker_threads');
 const { createCanvas } = require('@napi-rs/canvas');
 const { normalize, parseLoose } = require('./spec');
 const { createRenderer, setProbe } = require('./frame');
-const { run, ffmpegPath } = require('./ffmpeg');
+const { run, ffmpegPath, loudness } = require('./ffmpeg');
 const sfx = require('./sfx');
 const video = require('./video');
 const { isVideoSrc } = require('./frame');
@@ -109,10 +109,18 @@ async function render(input, out, opts = {}) {
         labels.push(`[${inputs.filter((x) => x === '-i').length - 1}:a]`);
       }
       // loudness: -14 LUFS by default, what TikTok, Reels, YouTube and Spotify normalize to ("loudness": false keeps the raw mix)
+      // measured, then one linear gain + a true-peak limiter (a silent mix is left as it is)
       const lufs = spec.loudness === false ? null : typeof spec.loudness === 'number' ? spec.loudness : -14;
-      const tail = lufs == null ? 'anull' : `loudnorm=I=${lufs}:TP=-1.5:LRA=11,aresample=44100`;
-      const filter = chains.concat(labels.length > 1 ? [`${labels.join('')}amix=inputs=${labels.length}:normalize=0:duration=longest,${tail}[aout]`] : [`${labels[0]}${tail}[aout]`]).join(';');
-      await run([...inputs, '-filter_complex', filter, '-map', '0:v', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', String(spec.duration), '-movflags', '+faststart', out]);
+      const mixed = lufs == null ? out : path.join(tmp, 'mixed.mp4');
+      const filter = chains.concat(labels.length > 1 ? [`${labels.join('')}amix=inputs=${labels.length}:normalize=0:duration=longest[aout]`] : [`${labels[0]}anull[aout]`]).join(';');
+      await run([...inputs, '-filter_complex', filter, '-map', '0:v', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', String(spec.duration), '-movflags', '+faststart', mixed]);
+      if (lufs != null) {
+        const m = await loudness(mixed);
+        if (m && Number.isFinite(m.i) && m.i > -70) {
+          const gain = Math.max(-30, Math.min(30, lufs - m.i));
+          await run(['-i', mixed, '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=0.84:level=false,aresample=44100`, '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out]);
+        } else fs.copyFileSync(mixed, out);
+      }
     }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
